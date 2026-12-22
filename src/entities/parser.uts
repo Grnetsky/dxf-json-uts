@@ -1,0 +1,49 @@
+import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
+import { ensureHandle } from '../shared/ensureHandle.uts'
+import { isMatched } from '../shared/isMatched.uts'
+import { LineEntityName, parseLineEntity } from './line.uts'
+
+/** Parses one entity; `curr` is the first group after `0 <TYPE>`. */
+export type EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup) => UTSJSONObject
+
+function createEntityParsers(): Map<string, EntityParseFn> {
+	const parsers = new Map<string, EntityParseFn>()
+	parsers.set(LineEntityName, parseLineEntity)
+	return parsers
+}
+
+const Parsers: Map<string, EntityParseFn> = createEntityParsers()
+
+/**
+ * Called after the parser reads the `0 ENTITIES` group (or a BLOCK header).
+ * Stops before `0 ENDBLK` / `0 ENDSEC`.
+ */
+export function parseEntities(start: ScannerGroup, scanner: DxfArrayScanner): Array<UTSJSONObject> {
+	const entities: Array<UTSJSONObject> = []
+	let curr = start
+
+	while (!isMatched(curr, 0, 'EOF')) {
+		if (curr.code == 0) {
+			// entities inside a BLOCK end with ENDBLK
+			if (curr.value == 'ENDBLK' || curr.value == 'ENDSEC') {
+				scanner.rewind()
+				break
+			}
+
+			const entityType = `${curr.value}`
+			const handler = Parsers.get(entityType)
+			if (handler != null) {
+				curr = scanner.next()
+				const entity = handler(scanner, curr)
+				entity.set('type', entityType)
+				ensureHandle(entity)
+				entities.push(entity)
+			} else if (scanner.debug) {
+				console.warn(`Unsupported ENTITY type: ${entityType}`)
+			}
+		}
+
+		curr = scanner.next()
+	}
+	return entities
+}

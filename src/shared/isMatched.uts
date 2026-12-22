@@ -1,0 +1,9 @@
+import { ScannerGroup } from '../scanner/DxfArrayScanner.uts'
+
+/**
+ * Checks that `group` has `code` and, when `value` is given, that value.
+ * A `null` value matches any value.
+ */
+export function isMatched(group: ScannerGroup, code: number, value: any | null = null): boolean {
+	return group.code == code && (value == null || group.value == value)
+}

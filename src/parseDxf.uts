@@ -1,0 +1,52 @@
+import { DxfArrayScanner } from './scanner/DxfArrayScanner.uts'
+import { parseHeader } from './header/parser.uts'
+import { parseEntities } from './entities/parser.uts'
+import { isMatched } from './shared/isMatched.uts'
+
+/** Returns an empty result skeleton. */
+export function createEmptyDxf(): UTSJSONObject {
+	const objects = new UTSJSONObject()
+	objects.set('byName', new UTSJSONObject())
+
+	const dxf = new UTSJSONObject()
+	dxf.set('header', new UTSJSONObject())
+	dxf.set('blocks', new UTSJSONObject())
+	const entities: Array<UTSJSONObject> = []
+	dxf.set('entities', entities)
+	dxf.set('tables', new UTSJSONObject())
+	dxf.set('objects', objects)
+	return dxf
+}
+
+/** Top-level loop: reads groups until `0 EOF` and fills `dxf` section by section. */
+export function parseDxfInto(dxf: UTSJSONObject, scanner: DxfArrayScanner): void {
+	let curr = scanner.next()
+
+	while (!isMatched(curr, 0, 'EOF')) {
+		if (isMatched(curr, 0, 'SECTION')) {
+			curr = scanner.next()
+			if (curr.code == 2) {
+				parseSectionInto(dxf, `${curr.value}`, scanner)
+			}
+		}
+		curr = scanner.next()
+	}
+}
+
+/**
+ * Parses the body of section `name` (the scanner is just after the
+ * `2 <name>` group) into `dxf`. Unknown sections are skipped.
+ * @returns whether `name` is a known section.
+ */
+export function parseSectionInto(dxf: UTSJSONObject, name: string, scanner: DxfArrayScanner): boolean {
+	if (name == 'HEADER') {
+		dxf.set('header', parseHeader(scanner.next(), scanner))
+		return true
+	}
+	if (name == 'ENTITIES') {
+		dxf.set('entities', parseEntities(scanner.next(), scanner))
+		return true
+	}
+	// TODO: CLASSES, TABLES, BLOCKS, OBJECTS, THUMBNAILIMAGE, ACDSDATA
+	return false
+}

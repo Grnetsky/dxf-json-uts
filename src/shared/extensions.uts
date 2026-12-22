@@ -1,0 +1,57 @@
+import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
+import { isMatched } from './isMatched.uts'
+import { ensureArray, ensureObject } from './json.uts'
+
+/**
+ * Parses `102 {appName` ... `102 }` application groups into
+ * `entity.extensions[appName]` as `{ code, value }` items.
+ */
+export function parseExtensions(start: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null {
+	let curr = start
+	while (isMatched(curr, 102, null)) {
+		const rawValue = curr.value as string
+		curr = scanner.next()
+
+		if (!rawValue.startsWith('{')) {
+			if (scanner.debug) {
+				console.warn(`Invalid application group, expected to start with "{" but received: ${rawValue}`)
+			}
+			curr = skipInvalidExtension(curr, scanner) // points at the next 102 or a 0 group
+			if (curr.code == 0) break
+			curr = scanner.next()
+			continue
+		}
+
+		// application-name is form of {appName
+		const appName = rawValue.substring(1).trim()
+		const extensions = ensureObject(entity, 'extensions')
+		const groups = ensureArray(extensions, appName)
+
+		curr = parseApplicationGroup(curr, scanner, groups)
+		// an unclosed group ends at the next 0 group; leave it for the caller
+		if (curr.code == 0) break
+		curr = scanner.next()
+	}
+	scanner.rewind()
+	return null
+}
+
+function skipInvalidExtension(start: ScannerGroup, scanner: DxfArrayScanner): ScannerGroup {
+	let curr = start
+	while (!isMatched(curr, 102, null) && curr.code != 0) {
+		curr = scanner.next()
+	}
+	return curr
+}
+
+function parseApplicationGroup(start: ScannerGroup, scanner: DxfArrayScanner, groups: Array<any>): ScannerGroup {
+	let curr = start
+	while (!isMatched(curr, 102, '}') && curr.code != 0) {
+		const group = new UTSJSONObject()
+		group.set('code', curr.code)
+		group.set('value', curr.value)
+		groups.push(group)
+		curr = scanner.next()
+	}
+	return curr
+}

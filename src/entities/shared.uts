@@ -1,0 +1,148 @@
+import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
+import { parseExtensions } from '../shared/extensions.uts'
+import { DXFParserSnippet, Identity, ToBoolean } from '../shared/parserGenerator.uts'
+import { toBoolean } from '../shared/json.uts'
+import { XDataParserSnippets } from '../shared/xdata.uts'
+
+/** Shadow mode of an entity (group 284). */
+export class ShadowMode {
+	static CAST_AND_RECEIVE: number = 0
+	static CAST: number = 1
+	static RECEIVE: number = 2
+	static IGNORE: number = 3
+}
+
+/**
+ * Snippets shared by all entities (AcDbEntity). Put them first in an entity's
+ * snippet list: later snippets win, so the entity's own snippets take priority.
+ */
+export const CommonEntitySnippets: DXFParserSnippet[] = XDataParserSnippets.concat([
+	{
+		code: [284],
+		name: 'shadowMode',
+		parser: Identity,
+	},
+	{
+		code: [390],
+		name: 'plotStyleHardId',
+		parser: Identity,
+	},
+	{
+		code: [380],
+		name: 'plotStyleType',
+		parser: Identity,
+	},
+	{
+		code: [440],
+		name: 'transparency',
+		parser: Identity,
+	},
+	{
+		code: [430],
+		name: 'colorName',
+		parser: Identity,
+	},
+	{
+		code: [420],
+		name: 'color',
+		parser: Identity,
+	},
+	{
+		code: [310],
+		name: 'proxyEntity',
+		isMultiple: true,
+		isReducible: true,
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			const prev = entity.getString('proxyEntity') ?? ''
+			return prev + `${curr.value}`
+		},
+	},
+	{
+		code: [92, 160],
+		name: 'proxyByte',
+		parser: Identity,
+	},
+	{
+		code: [60],
+		name: 'isVisible',
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			// raw code 60 means *invisibility*; isVisible is kept for compatibility
+			const invisible = toBoolean(curr.value)
+			entity.set('isInvisible', invisible)
+			return invisible
+		},
+	},
+	{
+		code: [48],
+		name: 'lineTypeScale',
+		parser: Identity,
+	},
+	{
+		code: [370],
+		name: 'lineweight',
+		parser: Identity,
+	},
+	{
+		code: [62],
+		name: 'colorIndex',
+		parser: Identity,
+	},
+	{
+		code: [348],
+		name: 'visualStyleHardId',
+		parser: Identity,
+	},
+	{
+		code: [347],
+		name: 'materialObjectHardId',
+		parser: Identity,
+	},
+	{
+		code: [6],
+		name: 'lineType',
+		parser: Identity,
+	},
+	{
+		code: [8],
+		name: 'layer',
+		parser: Identity,
+	},
+	{
+		code: [410],
+		name: 'layoutTabName',
+		parser: Identity,
+	},
+	{
+		code: [67],
+		name: 'isInPaperSpace',
+		parser: ToBoolean,
+	},
+	{
+		// consumes `100 AcDbEntity` only; any other subclass marker goes to the
+		// entity's own 100 snippet even when `AcDbEntity` is not written
+		code: [100],
+		match: (value: any): boolean => value == 'AcDbEntity',
+	},
+	{
+		code: [330],
+		name: 'ownerBlockRecordSoftId',
+		parser: Identity,
+	},
+	{
+		code: [102], // {ACAD_XDICTIONARY
+		parser: parseExtensions,
+	},
+	{
+		code: [102], // {ACAD_REACTORS
+		parser: parseExtensions,
+	},
+	{
+		code: [102], // {application_name
+		parser: parseExtensions,
+	},
+	{
+		code: [5],
+		name: 'handle',
+		parser: Identity,
+	},
+] as DXFParserSnippet[])

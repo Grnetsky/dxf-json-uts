@@ -1,0 +1,35 @@
+import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
+
+/**
+ * Parses a 2D or 3D coordinate starting at the group just read
+ * (`{ x, y }` or `{ x, y, z }`). When complete, the scanner remains on the
+ * last group of the coordinate.
+ */
+export function parsePoint(scanner: DxfArrayScanner): UTSJSONObject {
+	const point = new UTSJSONObject()
+
+	// Reread group for the first coordinate
+	scanner.rewind()
+	let curr: ScannerGroup = scanner.next()
+	const firstCode = curr.code
+	point.set('x', curr.value)
+
+	curr = scanner.next()
+	if (curr.code != firstCode + 10) {
+		// no y group: report y = 0 and let the caller read this group again
+		point.set('y', 0)
+		scanner.rewind()
+		return point
+	}
+	point.set('y', curr.value)
+
+	curr = scanner.next()
+	if (curr.code != firstCode + 20) {
+		// Only x and y are specified. Don't read z.
+		scanner.rewind()
+		return point
+	}
+	point.set('z', curr.value)
+
+	return point
+}

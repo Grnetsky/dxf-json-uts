@@ -1,0 +1,65 @@
+/**
+ * Small helpers over UTSJSONObject.
+ *
+ * Containers stored in a result are always read back with `get()` + a cast so
+ * the caller mutates the stored instance (not a converted copy).
+ */
+
+/** Returns `o[key]` as an object, creating and storing an empty one if absent. */
+export function ensureObject(o: UTSJSONObject, key: string): UTSJSONObject {
+	const v = o.get(key)
+	if (v != null && v instanceof UTSJSONObject) return v as UTSJSONObject
+	const created = new UTSJSONObject()
+	o.set(key, created)
+	return created
+}
+
+/** Returns `o[key]` as an array, creating and storing an empty one if absent. */
+export function ensureArray(o: UTSJSONObject, key: string): Array<any> {
+	const v = o.get(key)
+	if (v != null && Array.isArray(v)) return v as Array<any>
+	const created: Array<any> = []
+	o.set(key, created)
+	return created
+}
+
+/** True when `o` has a non-null value for `key`. */
+export function hasKey(o: UTSJSONObject, key: string): boolean {
+	return o.get(key) != null
+}
+
+/** Truthiness of a parsed group value, like JS `!!value`. */
+export function toBoolean(value: any | null): boolean {
+	if (value == null) return false
+	if (typeof value == 'boolean') return value as boolean
+	if (typeof value == 'number') {
+		const n = value as number
+		return n != 0 && !isNaN(n)
+	}
+	if (typeof value == 'string') return (value as string) != ''
+	return true
+}
+
+/** Deep copy of plain data (UTSJSONObject / Array / primitives). */
+export function deepCopy(value: any | null): any | null {
+	if (value == null) return null
+	if (Array.isArray(value)) {
+		const src = value as Array<any>
+		const out: Array<any> = []
+		for (let i = 0; i < src.length; i++) {
+			const item = deepCopy(src[i])
+			if (item != null) out.push(item)
+		}
+		return out
+	}
+	if (value instanceof UTSJSONObject) {
+		const src = value as UTSJSONObject
+		const out = new UTSJSONObject()
+		src.toMap().forEach((v: any | null, k: string) => {
+			const copied = deepCopy(v)
+			if (copied != null) out.set(k, copied)
+		})
+		return out
+	}
+	return value
+}

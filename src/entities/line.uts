@@ -1,0 +1,56 @@
+import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity, PointParser } from '../shared/parserGenerator.uts'
+import { CommonEntitySnippets } from './shared.uts'
+
+/**
+ * LINE: { startPoint, endPoint, thickness, extrusionDirection, subclassMarker }
+ * plus the common entity fields.
+ */
+const LineEntityParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [210],
+		name: 'extrusionDirection',
+		parser: PointParser,
+	},
+	{
+		code: [11],
+		name: 'endPoint',
+		parser: PointParser,
+	},
+	{
+		code: [10],
+		name: 'startPoint',
+		parser: PointParser,
+	},
+	{
+		code: [39],
+		name: 'thickness',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonEntitySnippets)
+
+function createDefaultLineEntity(): UTSJSONObject {
+	const extrusion = new UTSJSONObject()
+	extrusion.set('x', 0)
+	extrusion.set('y', 0)
+	extrusion.set('z', 1)
+	const entity = new UTSJSONObject()
+	entity.set('thickness', 0)
+	entity.set('extrusionDirection', extrusion)
+	return entity
+}
+
+const lineParser: DXFParser = createRecordParser(LineEntityParserSnippets, createDefaultLineEntity())
+
+export const LineEntityName = 'LINE'
+
+export function parseLineEntity(scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject {
+	const entity = new UTSJSONObject()
+	lineParser(curr, scanner, entity)
+	return entity
+}

@@ -1,0 +1,31 @@
+import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
+import { isMatched } from '../shared/isMatched.uts'
+import { parsePoint } from '../shared/parsePoint.uts'
+
+/**
+ * Parses the HEADER section into `{ $VARNAME: value }`.
+ * Point variables become `{ x, y, z? }`.
+ */
+export function parseHeader(start: ScannerGroup, scanner: DxfArrayScanner): UTSJSONObject {
+	const header = new UTSJSONObject()
+	let currVarName: string | null = null
+	let curr = start
+
+	while (!isMatched(curr, 0, 'EOF')) {
+		if (isMatched(curr, 0, 'ENDSEC')) {
+			break
+		}
+
+		if (curr.code == 9) {
+			currVarName = curr.value as string
+		} else if (currVarName != null) {
+			if (curr.code == 10) {
+				header.set(currVarName, parsePoint(scanner))
+			} else {
+				header.set(currVarName, curr.value)
+			}
+		}
+		curr = scanner.next()
+	}
+	return header
+}

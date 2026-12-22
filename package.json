@@ -1,0 +1,12 @@
+{
+  "name": "dxf-json-uts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "UTS port of dxf-json (ASCII DXF parser) for uni-app x",
+  "license": "GPL-3.0",
+  "type": "module",
+  "scripts": {
+    "build:verify": "node tools/build.mjs",
+    "verify": "node tools/build.mjs && node ../dxf-json/node_modules/vite-node/vite-node.mjs tools/compare.mjs --"
+  }
+}

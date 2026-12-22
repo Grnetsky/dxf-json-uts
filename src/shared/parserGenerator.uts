@@ -1,0 +1,329 @@
+import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
+import { isMatched } from './isMatched.uts'
+import { parsePoint } from './parsePoint.uts'
+import { deepCopy, ensureArray, toBoolean } from './json.uts'
+
+/** Sentinel returned by a snippet parser to decline the current group. */
+export class AbortMarker {
+	tag: string = 'Abort'
+}
+export const Abort: AbortMarker = new AbortMarker()
+
+/**
+ * Parses the value of one snippet starting at `curr`.
+ * Returns the value to store in `entity[name]`, or `Abort`.
+ * A parser that only mutates `entity` returns `null`.
+ */
+export type SnippetParser = (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject) => any | null
+
+export type SnippetMatcher = (value: any) => boolean
+
+/**
+ * Maps group codes to an atomic parser. Snippets are stacked: when several
+ * snippets accept the same code, the last one in the list wins.
+ *
+ * Differences from the TypeScript version:
+ * - `code` is always an array (`[10]` instead of `10`)
+ * - `parser` always takes `(curr, scanner, entity)`
+ */
+export type DXFParserSnippet = {
+	code: number[]
+	/** Property path (dots allowed, e.g. `a.b` / `vertices.0`); omit to not store. */
+	name?: string | null
+	parser?: SnippetParser | null
+	/** The code may be read multiple times. */
+	isMultiple?: boolean | null
+	/** With isMultiple: replace the value instead of collecting an array. */
+	isReducible?: boolean | null
+	/** Starts a new context from this snippet on. */
+	pushContext?: boolean | null
+	/**
+	 * Accept only groups whose value passes this test. Among the snippets for
+	 * one code, a snippet whose `match` passes is used first; otherwise the
+	 * last snippet without `match` is used.
+	 */
+	match?: SnippetMatcher | null
+}
+
+/**
+ * Returns true when at least one group was consumed. The scanner is left on
+ * the last consumed group.
+ */
+export type DXFParser = (curr: ScannerGroup, scanner: DxfArrayScanner, target: UTSJSONObject) => boolean
+
+type SnippetMap = Map<string, DXFParserSnippet[]>
+
+function codeKey(code: number): string {
+	return code.toFixed(0)
+}
+
+/** Index of the snippet to use for `curr` in `bin`, or -1. See `match`. */
+function pickSnippet(bin: DXFParserSnippet[] | null, curr: ScannerGroup): number {
+	if (bin == null) return -1
+	for (let i = bin.length - 1; i >= 0; i--) {
+		const m = bin[i].match
+		if (m != null && m(curr.value)) return i
+	}
+	for (let i = bin.length - 1; i >= 0; i--) {
+		if (bin[i].match == null) return i
+	}
+	return -1
+}
+
+/**
+ * `createParser` for the top level of a record. Reads until the next code 0;
+ * unknown or repeated groups are skipped instead of ending the record.
+ *
+ * With `skippedGroupsField`, the skipped groups are kept as `{ code, value }`
+ * in `target[skippedGroupsField]` (file order).
+ */
+export function createRecordParser(
+	snippets: DXFParserSnippet[],
+	defaultObject: UTSJSONObject | null = null,
+	skippedGroupsField: string | null = null,
+): DXFParser {
+	return createParser(snippets, defaultObject, true, skippedGroupsField)
+}
+
+/**
+ * Without `toRecordEnd` the parser stops (and rewinds) at the first group
+ * code it has no snippet for, or when a non-multiple snippet's code repeats.
+ * That is what nested sub-parsers need to hand control back to their caller.
+ */
+export function createParser(
+	snippets: DXFParserSnippet[],
+	defaultObject: UTSJSONObject | null = null,
+	toRecordEnd: boolean = false,
+	skippedGroupsField: string | null = null,
+): DXFParser {
+	return (start: ScannerGroup, scanner: DxfArrayScanner, target: UTSJSONObject): boolean => {
+		const snippetMaps = createSnippetMaps(snippets, scanner.debug)
+		let curr: ScannerGroup = start
+		let isReadOnce = false
+		let contextIndex: number = snippetMaps.length - 1
+
+		while (!isMatched(curr, 0, 'EOF')) {
+			const snippetMap = findSnippetMap(snippetMaps, curr.code, contextIndex)
+			let bin: DXFParserSnippet[] | null = null
+			if (snippetMap != null) {
+				bin = snippetMap.get(codeKey(curr.code)) ?? null
+			}
+			const snippetIndex = pickSnippet(bin, curr)
+
+			if (bin == null || snippetIndex < 0) {
+				if (toRecordEnd && curr.code != 0) {
+					if (curr.code == 101) {
+						// "101 Embedded Object": the rest of the record is another
+						// object's data. Skip to the end of the record.
+						while (curr.code != 0) curr = scanner.next()
+						continue
+					}
+					if (skippedGroupsField != null) {
+						const raw = new UTSJSONObject()
+						raw.set('code', curr.code)
+						raw.set('value', curr.value)
+						ensureArray(target, skippedGroupsField).push(raw)
+						curr = scanner.next()
+						continue
+					}
+					curr = skipGroup(curr, scanner, snippetMaps, contextIndex)
+					continue
+				}
+				scanner.rewind()
+				break
+			}
+
+			const snippet = bin[snippetIndex]
+			if (snippet.isMultiple != true) {
+				bin.splice(snippetIndex, 1)
+			}
+
+			let parsedValue: any | null = null
+			const parser = snippet.parser
+			if (parser != null) {
+				parsedValue = parser(curr, scanner, target)
+			}
+
+			if (parsedValue != null && parsedValue === Abort) {
+				if (toRecordEnd && curr.code != 0) {
+					// the snippet declined this group; skip it and keep reading
+					curr = skipGroup(curr, scanner, snippetMaps, contextIndex)
+					continue
+				}
+				scanner.rewind()
+				break
+			}
+
+			const name = snippet.name
+			if (name != null && parsedValue != null) {
+				const append = snippet.isMultiple == true && snippet.isReducible != true
+				assignByPath(target, name, parsedValue, append)
+			}
+
+			if (snippet.pushContext == true) {
+				contextIndex -= 1
+			}
+
+			isReadOnce = true
+			curr = scanner.next()
+		}
+
+		if (defaultObject != null) {
+			defaultObject.toMap().forEach((value: any | null, key: string) => {
+				if (target.get(key) != null) return
+				const copied = deepCopy(value)
+				if (copied != null) target.set(key, copied)
+			})
+		}
+
+		return isReadOnce
+	}
+}
+
+function createSnippetMaps(snippets: DXFParserSnippet[], isDebugMode: boolean): SnippetMap[] {
+	const maps: SnippetMap[] = [new Map<string, DXFParserSnippet[]>()]
+
+	for (let i = 0; i < snippets.length; i++) {
+		const snippet = snippets[i]
+		if (snippet.pushContext == true) {
+			maps.push(new Map<string, DXFParserSnippet[]>())
+		}
+		const context = maps[maps.length - 1]
+
+		for (let j = 0; j < snippet.code.length; j++) {
+			const key = codeKey(snippet.code[j])
+			let bin: DXFParserSnippet[] | null = context.get(key) ?? null
+			if (bin == null) {
+				const created: DXFParserSnippet[] = []
+				context.set(key, created)
+				bin = created
+			}
+			if (snippet.isMultiple == true && bin.length > 0 && isDebugMode) {
+				console.warn(`Snippet ${bin[bin.length - 1].name} for code(${key}) is shadowed by ${snippet.name}`)
+			}
+			bin.push(snippet)
+		}
+	}
+	return maps
+}
+
+/**
+ * Skips one group that the record parser could not use and returns the next
+ * group to look at. A skipped `100` subclass marker starts an unknown
+ * subclass, which is skipped as a whole: up to the next `100` this parser has
+ * a snippet for, the start of xdata (`1001`), or the end of the record (`0`).
+ */
+function skipGroup(
+	curr: ScannerGroup,
+	scanner: DxfArrayScanner,
+	snippetMaps: SnippetMap[],
+	contextIndex: number,
+): ScannerGroup {
+	if (curr.code != 100) return scanner.next()
+
+	let next = scanner.next()
+	while (next.code != 0 && next.code != 1001) {
+		if (next.code == 100) {
+			const map = findSnippetMap(snippetMaps, 100, contextIndex)
+			let bin: DXFParserSnippet[] | null = null
+			if (map != null) bin = map.get(codeKey(100)) ?? null
+			if (pickSnippet(bin, next) >= 0) break
+		}
+		next = scanner.next()
+	}
+	return next
+}
+
+function findSnippetMap(snippetMaps: SnippetMap[], code: number, contextIndex: number): SnippetMap | null {
+	const key = codeKey(code)
+	for (let i = 0; i < snippetMaps.length; i++) {
+		if (i < contextIndex) continue
+		const bin = snippetMaps[i].get(key)
+		if (bin != null && bin.length > 0) return snippetMaps[i]
+	}
+	return null
+}
+
+function isIndexFragment(fragment: string): boolean {
+	return !isNaN(parseInt(fragment, 10))
+}
+
+function getChild(parent: any, fragment: string): any | null {
+	if (Array.isArray(parent)) {
+		const arr = parent as Array<any>
+		const index = parseInt(fragment, 10)
+		return index < arr.length ? arr[index] : null
+	}
+	if (parent instanceof UTSJSONObject) {
+		return (parent as UTSJSONObject).get(fragment)
+	}
+	return null
+}
+
+function setChild(parent: any, fragment: string, value: any): void {
+	if (Array.isArray(parent)) {
+		const arr = parent as Array<any>
+		const index = parseInt(fragment, 10)
+		if (index < arr.length) {
+			arr[index] = value
+		} else {
+			arr.push(value)
+		}
+		return
+	}
+	if (parent instanceof UTSJSONObject) {
+		(parent as UTSJSONObject).set(fragment, value)
+	}
+}
+
+/**
+ * Stores `value` at a dot separated `path` of `target`, creating missing
+ * containers (an array when the next fragment is a number, else an object).
+ * With `append`, the value is pushed to the array at `path`.
+ */
+export function assignByPath(target: UTSJSONObject, path: string, value: any, append: boolean): void {
+	const fragments = path.split('.')
+	let parent: any = target
+	for (let depth = 0; depth < fragments.length - 1; depth++) {
+		let child = getChild(parent, fragments[depth])
+		if (child == null) {
+			if (isIndexFragment(fragments[depth + 1])) {
+				const created: Array<any> = []
+				child = created
+			} else {
+				child = new UTSJSONObject()
+			}
+			setChild(parent, fragments[depth], child!)
+		}
+		parent = child!
+	}
+
+	const leaf = fragments[fragments.length - 1]
+	if (append) {
+		let list = getChild(parent, leaf)
+		if (list == null || !Array.isArray(list)) {
+			const created: Array<any> = []
+			setChild(parent, leaf, created)
+			list = created
+		}
+		(list as Array<any>).push(value)
+	} else {
+		setChild(parent, leaf, value)
+	}
+}
+
+export function Identity(curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null {
+	return curr.value
+}
+
+export function PointParser(curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null {
+	return parsePoint(scanner)
+}
+
+export function ToBoolean(curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null {
+	return toBoolean(curr.value)
+}
+
+export function Trim(curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null {
+	return (curr.value as string).trim()
+}

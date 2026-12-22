@@ -1,0 +1,59 @@
+import { DxfArrayScanner } from './scanner/DxfArrayScanner.uts'
+import { createEmptyDxf, parseDxfInto } from './parseDxf.uts'
+
+/**
+ * Splits ASCII DXF text into lines (`\r\n`, `\r` or `\n`), dropping a
+ * leading BOM. Binary DXF text is rejected.
+ */
+export function asciiDxfToLines(text: string): string[] {
+	let t = text
+	if (t.length > 0 && t.charCodeAt(0) == 0xfeff) t = t.substring(1)
+	if (t.startsWith('AutoCAD Binary DXF')) {
+		throw new Error('Binary DXF is not supported. Convert the file to ASCII DXF first.')
+	}
+
+	const lines: string[] = []
+	let lineStart = 0
+	let i = 0
+	const length = t.length
+	while (i < length) {
+		const c = t.charCodeAt(i)
+		if (c == 10 || c == 13) {
+			lines.push(t.substring(lineStart, i))
+			if (c == 13 && i + 1 < length && t.charCodeAt(i + 1) == 10) i += 1
+			lineStart = i + 1
+		}
+		i += 1
+	}
+	lines.push(t.substring(lineStart, length))
+	return lines
+}
+
+export class DxfParser {
+	debug: boolean
+
+	constructor(debug: boolean = false) {
+		this.debug = debug
+	}
+
+	/** Parses ASCII DXF text. */
+	parseSync(dxfString: string): UTSJSONObject {
+		return this.parseLines(asciiDxfToLines(dxfString))
+	}
+
+	/** Parses DXF text already split into lines. */
+	parseLines(lines: string[]): UTSJSONObject {
+		const scanner = new DxfArrayScanner(lines, this.debug)
+		if (!scanner.hasNext()) {
+			throw new Error('Empty file')
+		}
+		const dxf = createEmptyDxf()
+		parseDxfInto(dxf, scanner)
+		return dxf
+	}
+}
+
+/** Parses ASCII DXF text. Same as `new DxfParser(isDebugMode).parseSync(text)`. */
+export function parseDxf(text: string, isDebugMode: boolean = false): UTSJSONObject {
+	return new DxfParser(isDebugMode).parseSync(text)
+}
