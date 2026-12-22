@@ -3,5 +3,5 @@ node_modules/
 .DS_Store
 unpackage/
 tools/corpus.local.txt
-fixtures*.dxf
+*.dxf
 *.DXF
