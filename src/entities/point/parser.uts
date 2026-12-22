@@ -1,0 +1,60 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity, PointParser } from '../../shared/parserGenerator.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
+
+/**
+ * POINT: { position, thickness, extrusionDirection, angle, subclassMarker }
+ * plus the common entity fields.
+ */
+function createDefaultPointEntity(): UTSJSONObject {
+	const extrusion = new UTSJSONObject()
+	extrusion.set('x', 0)
+	extrusion.set('y', 0)
+	extrusion.set('z', 1)
+	const entity = new UTSJSONObject()
+	entity.set('thickness', 0)
+	entity.set('extrusionDirection', extrusion)
+	entity.set('angle', 0)
+	return entity
+}
+
+const PointEntityParserSnippets: DXFParserSnippet[] = ([
+	// Angle of the X axis for the UCS in effect
+	// when the point was drawn.
+	// used when PDMODE is nonzero.
+	{
+		code: [50],
+		name: 'angle',
+		parser: Identity,
+	},
+	{
+		code: [210],
+		name: 'extrusionDirection',
+		parser: PointParser,
+	},
+	{
+		code: [39],
+		name: 'thickness',
+		parser: Identity,
+	},
+	{
+		code: [10],
+		name: 'position',
+		parser: PointParser,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonEntitySnippets)
+
+const pointRecordParser: DXFParser = createRecordParser(PointEntityParserSnippets, createDefaultPointEntity())
+
+export const PointEntityName = 'POINT'
+
+export const parsePointEntity: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	pointRecordParser(curr, scanner, entity)
+	return entity
+}

@@ -31,9 +31,12 @@ export function asciiDxfToLines(text: string): string[] {
 
 export class DxfParser {
 	debug: boolean
+	/** THUMBNAILIMAGE data format: 'base64' (default) or 'hex'. */
+	thumbnailImageFormat: string
 
-	constructor(debug: boolean = false) {
+	constructor(debug: boolean = false, thumbnailImageFormat: string = 'base64') {
 		this.debug = debug
+		this.thumbnailImageFormat = thumbnailImageFormat
 	}
 
 	/** Parses ASCII DXF text. */
@@ -48,7 +51,7 @@ export class DxfParser {
 			throw new Error('Empty file')
 		}
 		const dxf = createEmptyDxf()
-		parseDxfInto(dxf, scanner)
+		parseDxfInto(dxf, scanner, this.thumbnailImageFormat)
 		return dxf
 	}
 }

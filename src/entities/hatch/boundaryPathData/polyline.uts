@@ -1,0 +1,45 @@
+import { DxfArrayScanner, ScannerGroup } from '../../../scanner/DxfArrayScanner.uts'
+import { parsePoint } from '../../../shared/parsePoint.uts'
+import { DXFParserSnippet, Identity, ToBoolean } from '../../../shared/parserGenerator.uts'
+import { CommonBoundaryPathDataSnippets } from './shared.uts'
+
+/**
+ * Polyline boundary path:
+ * { hasBulge, isClosed, numberOfVertices, vertices: { x, y, bulge }[] }
+ * plus the common boundary path fields.
+ */
+export const PolylineSnippets: DXFParserSnippet[] = CommonBoundaryPathDataSnippets.concat([
+	{
+		code: [10],
+		name: 'vertices',
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			const vertex = parsePoint(scanner)
+			vertex.set('bulge', 0)
+
+			const next = scanner.next()
+			if (next.code == 42) {
+				vertex.set('bulge', next.value)
+			} else {
+				scanner.rewind()
+			}
+
+			return vertex
+		},
+		isMultiple: true,
+	},
+	{
+		code: [93],
+		name: 'numberOfVertices',
+		parser: Identity,
+	},
+	{
+		code: [73],
+		name: 'isClosed',
+		parser: ToBoolean,
+	},
+	{
+		code: [72],
+		name: 'hasBulge',
+		parser: ToBoolean,
+	},
+] as DXFParserSnippet[])

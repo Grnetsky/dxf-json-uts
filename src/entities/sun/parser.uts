@@ -1,0 +1,92 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity, ToBoolean } from '../../shared/parserGenerator.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
+
+/**
+ * SUN: { subclassMarker, version, isOn, lightColorIndex, lightColorInstance,
+ * intensity, hasShadow, julianDay, time, isSummerTime, shadowType,
+ * shadowMapSize, shadowMapSoftness } plus the common entity fields
+ * (`layer` defaults to '').
+ */
+export const SunEntityParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [280],
+		name: 'shadowMapSoftness',
+		parser: Identity,
+	},
+	{
+		code: [71],
+		name: 'shadowMapSize',
+		parser: Identity,
+	},
+	{
+		code: [70],
+		name: 'shadowType',
+		parser: Identity,
+	},
+	{
+		code: [292],
+		name: 'isSummerTime',
+		parser: ToBoolean,
+	},
+	{
+		code: [92],
+		name: 'time',
+		parser: Identity,
+	},
+	{
+		code: [91],
+		name: 'julianDay',
+		parser: Identity,
+	},
+	{
+		code: [291],
+		name: 'hasShadow',
+		parser: ToBoolean,
+	},
+	{
+		code: [40],
+		name: 'intensity',
+		parser: Identity,
+	},
+	{
+		code: [421],
+		name: 'lightColorInstance',
+		parser: Identity,
+	},
+	{
+		code: [63],
+		name: 'lightColorIndex',
+		parser: Identity,
+	},
+	{
+		code: [290],
+		name: 'isOn',
+		parser: ToBoolean,
+	},
+	{
+		code: [90],
+		name: 'version',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+		pushContext: true,
+	},
+] as DXFParserSnippet[]).concat(
+	// For some reason, SUN doesn't have `AcDbEntity` subclass marker.
+	CommonEntitySnippets.filter((snippet: DXFParserSnippet): boolean => !(snippet.code.length == 1 && snippet.code[0] == 100)),
+)
+
+const sunParser: DXFParser = createRecordParser(SunEntityParserSnippets)
+
+export const SunEntityName = 'SUN'
+
+export const parseSunEntity: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	entity.set('layer', '')
+	sunParser(curr, scanner, entity)
+	return entity
+}

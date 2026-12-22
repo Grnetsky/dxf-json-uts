@@ -1,0 +1,94 @@
+import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
+import { parseEntities } from '../entities/parser.uts'
+import { parsePoint } from '../shared/parsePoint.uts'
+import { ensureHandle } from '../shared/ensureHandle.uts'
+import { isMatched } from '../shared/isMatched.uts'
+
+/** BLOCKS section: `{ [blockName]: block }`. */
+export function parseBlocks(start: ScannerGroup, scanner: DxfArrayScanner): UTSJSONObject {
+	const blocks = new UTSJSONObject()
+	let curr = start
+
+	while (!isMatched(curr, 0, 'EOF')) {
+		if (isMatched(curr, 0, 'ENDSEC')) {
+			break
+		}
+
+		if (isMatched(curr, 0, 'BLOCK')) {
+			curr = scanner.next()
+			const block = parseBlock(curr, scanner)
+
+			ensureHandle(block)
+			const name = block.get('name')
+			if (name != null && name != '') {
+				blocks.set(`${name}`, block)
+			}
+		}
+
+		curr = scanner.next()
+	}
+	return blocks
+}
+
+/**
+ * One block: { name, name2, handle, layer, position, paperSpace, type,
+ * xrefPath, ownerHandle, entities }
+ */
+export function parseBlock(start: ScannerGroup, scanner: DxfArrayScanner): UTSJSONObject {
+	const block = new UTSJSONObject()
+	let curr = start
+
+	while (!isMatched(curr, 0, 'EOF')) {
+		// A block cut off by the end of the section (no ENDBLK): end the block
+		// and leave ENDSEC for parseBlocks.
+		if (isMatched(curr, 0, 'ENDSEC')) {
+			scanner.rewind()
+			return block
+		}
+		if (isMatched(curr, 0, 'ENDBLK')) {
+			// Consume ENDBLK up to `100 AcDbBlockEnd`. Files without it (R12)
+			// end the block at the next 0 group, which is left for the caller.
+			curr = scanner.next()
+			while (!isMatched(curr, 0, 'EOF')) {
+				if (isMatched(curr, 100, 'AcDbBlockEnd')) {
+					return block
+				}
+				if (curr.code == 0) {
+					scanner.rewind()
+					return block
+				}
+				curr = scanner.next()
+			}
+			break
+		}
+
+		const code = curr.code
+		if (code == 1) {
+			block.set('xrefPath', curr.value)
+		} else if (code == 2) {
+			block.set('name', curr.value)
+		} else if (code == 3) {
+			block.set('name2', curr.value)
+		} else if (code == 5) {
+			block.set('handle', curr.value)
+		} else if (code == 8) {
+			block.set('layer', curr.value)
+		} else if (code == 10) {
+			block.set('position', parsePoint(scanner))
+		} else if (code == 67) {
+			block.set('paperSpace', curr.value == 1)
+		} else if (code == 70) {
+			if (curr.value != 0) {
+				block.set('type', curr.value)
+			}
+		} else if (code == 330) {
+			block.set('ownerHandle', curr.value)
+		} else if (code == 0) {
+			block.set('entities', parseEntities(curr, scanner))
+		}
+		// 100: class markers are ignored
+
+		curr = scanner.next()
+	}
+	return block
+}

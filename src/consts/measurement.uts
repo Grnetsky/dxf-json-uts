@@ -1,0 +1,4 @@
+export class Measurement {
+	static English: number = 0
+	static Metric: number = 1
+}

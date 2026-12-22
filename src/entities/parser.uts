@@ -1,18 +1,113 @@
 import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
 import { ensureHandle } from '../shared/ensureHandle.uts'
 import { isMatched } from '../shared/isMatched.uts'
-import { LineEntityName, parseLineEntity } from './line.uts'
-
-/** Parses one entity; `curr` is the first group after `0 <TYPE>`. */
-export type EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup) => UTSJSONObject
+import { EntityParseFn } from './shared.uts'
+import { parseAcadProxyEntity } from './acadProxyEntity/parser.uts'
+import { parseArcEntity } from './arc/parser.uts'
+import { parseArcDimension } from './arc_dimension/parser.uts'
+import { parseAttDefEntity } from './attdef/parser.uts'
+import { parseAttributeEntity } from './attribute/parser.uts'
+import { parseBodyEntity } from './body/parser.uts'
+import { parseCircleEntity } from './circle/parser.uts'
+import { parseDimension } from './dimension/parser.uts'
+import { parseEllipseEntity } from './ellipse/parser.uts'
+import { parseFaceEntity } from './face/parser.uts'
+import { parseImageEntity } from './image/parser.uts'
+import { parseInsertEntity } from './insert/parser.uts'
+import { parseLeaderEntity } from './leader/parser.uts'
+import { parseLineEntity } from './line/parser.uts'
+import { parseLightEntity } from './light/parser.uts'
+import { parseLWPolyline } from './lwpolyline/parser.uts'
+import { parseMeshEntity } from './mesh/parser.uts'
+import { parseMLineEntity } from './mline/parser.uts'
+import { parseMTextEntity } from './mtext/parser.uts'
+import { parseMultiLeaderEntity } from './multileader/parser.uts'
+import { parsePointEntity } from './point/parser.uts'
+import { parsePolyline } from './polyline/parser.uts'
+import { parseRay } from './ray/parser.uts'
+import { parseRegionEntity } from './region/parser.uts'
+import { parseSectionEntity } from './section/parser.uts'
+import { parseSeqendEntity } from './seqend/parser.uts'
+import { parseShapeEntity } from './shape/parser.uts'
+import { parseSolidEntity } from './solid/parser.uts'
+import { parseSolid3DEntity } from './solid3d/parser.uts'
+import { parseSplineEntity } from './spline/parser.uts'
+import { parseSunEntity } from './sun/parser.uts'
+import { parseSurfaceEntity, parsePlaneSurfaceEntity, parseNurbSurfaceEntity, parseExtrudedSurfaceEntity, parseSweptSurfaceEntity, parseRevolvedSurfaceEntity, parseLoftedSurfaceEntity } from './surface/parser.uts'
+import { parseTextEntity } from './text/parser.uts'
+import { parseTableEntity } from './table/parser.uts'
+import { parseToleranceEntity } from './tolerance/parser.uts'
+import { parseTraceEntity } from './trace/parser.uts'
+import { parseHatchEntity } from './hatch/parser.uts'
+import { parseVertex } from './vertex/parser.uts'
+import { parseViewport } from './viewport/parser.uts'
+import { parseWipeoutEntity } from './wipeout/parser.uts'
+import { parseOle2FrameEntity } from './ole2frame/parser.uts'
+import { parseXLineEntity } from './xline/parser.uts'
 
 function createEntityParsers(): Map<string, EntityParseFn> {
 	const parsers = new Map<string, EntityParseFn>()
-	parsers.set(LineEntityName, parseLineEntity)
+	parsers.set('ACAD_PROXY_ENTITY', parseAcadProxyEntity)
+	parsers.set('ARC', parseArcEntity)
+	parsers.set('ARC_DIMENSION', parseArcDimension)
+	parsers.set('ATTDEF', parseAttDefEntity)
+	parsers.set('ATTRIB', parseAttributeEntity)
+	parsers.set('BODY', parseBodyEntity)
+	parsers.set('CIRCLE', parseCircleEntity)
+	parsers.set('DIMENSION', parseDimension)
+	parsers.set('ELLIPSE', parseEllipseEntity)
+	parsers.set('3DFACE', parseFaceEntity)
+	parsers.set('IMAGE', parseImageEntity)
+	parsers.set('INSERT', parseInsertEntity)
+	parsers.set('LEADER', parseLeaderEntity)
+	parsers.set('LINE', parseLineEntity)
+	parsers.set('LIGHT', parseLightEntity)
+	parsers.set('LWPOLYLINE', parseLWPolyline)
+	parsers.set('MESH', parseMeshEntity)
+	parsers.set('MLINE', parseMLineEntity)
+	parsers.set('MTEXT', parseMTextEntity)
+	parsers.set('MULTILEADER', parseMultiLeaderEntity)
+	parsers.set('POINT', parsePointEntity)
+	parsers.set('POLYLINE', parsePolyline)
+	parsers.set('RAY', parseRay)
+	parsers.set('REGION', parseRegionEntity)
+	parsers.set('SECTION', parseSectionEntity)
+	parsers.set('SEQEND', parseSeqendEntity)
+	parsers.set('SHAPE', parseShapeEntity)
+	parsers.set('SOLID', parseSolidEntity)
+	parsers.set('3DSOLID', parseSolid3DEntity)
+	parsers.set('SPLINE', parseSplineEntity)
+	parsers.set('SUN', parseSunEntity)
+	parsers.set('SURFACE', parseSurfaceEntity)
+	parsers.set('PLANESURFACE', parsePlaneSurfaceEntity)
+	parsers.set('NURBSURFACE', parseNurbSurfaceEntity)
+	parsers.set('EXTRUDEDSURFACE', parseExtrudedSurfaceEntity)
+	parsers.set('SWEPTSURFACE', parseSweptSurfaceEntity)
+	parsers.set('REVOLVEDSURFACE', parseRevolvedSurfaceEntity)
+	parsers.set('LOFTEDSURFACE', parseLoftedSurfaceEntity)
+	parsers.set('TEXT', parseTextEntity)
+	parsers.set('ACAD_TABLE', parseTableEntity)
+	parsers.set('TOLERANCE', parseToleranceEntity)
+	parsers.set('TRACE', parseTraceEntity)
+	parsers.set('HATCH', parseHatchEntity)
+	parsers.set('VERTEX', parseVertex)
+	parsers.set('VIEWPORT', parseViewport)
+	parsers.set('WIPEOUT', parseWipeoutEntity)
+	parsers.set('OLE2FRAME', parseOle2FrameEntity)
+	parsers.set('XLINE', parseXLineEntity)
 	return parsers
 }
 
 const Parsers: Map<string, EntityParseFn> = createEntityParsers()
+
+/** Entity type names that have a parser. */
+export function getSupportedEntityTypes(): string[] {
+	const types: string[] = []
+	Parsers.forEach((value: EntityParseFn, key: string) => {
+		types.push(key)
+	})
+	return types
+}
 
 /**
  * Called after the parser reads the `0 ENTITIES` group (or a BLOCK header).

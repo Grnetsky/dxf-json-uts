@@ -1,0 +1,5 @@
+/** LWPOLYLINE flags (group 70, bit-coded). */
+export class LWPolylineFlag {
+	static IS_CLOSED: number = 1
+	static PLINE_GEN: number = 128
+}

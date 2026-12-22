@@ -1,0 +1,54 @@
+import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet } from '../shared/parserGenerator.uts'
+import { MTextEntityParserSnippets } from './mtext/parser.uts'
+import { CommonEntitySnippets } from './shared.uts'
+
+function isCommonEntitySnippet(snippet: DXFParserSnippet): boolean {
+	for (let i = 0; i < CommonEntitySnippets.length; i++) {
+		if (CommonEntitySnippets[i] === snippet) return true
+	}
+	return false
+}
+
+function isCode101Snippet(snippet: DXFParserSnippet): boolean {
+	return snippet.code.length == 1 && snippet.code[0] == 101
+}
+
+/** MTEXT groups only: no `101` handling and no common entity groups. */
+function createEmbeddedMTextSnippets(): DXFParserSnippet[] {
+	const out: DXFParserSnippet[] = []
+	for (let i = 0; i < MTextEntityParserSnippets.length; i++) {
+		const snippet = MTextEntityParserSnippets[i]
+		if (isCode101Snippet(snippet) || isCommonEntitySnippet(snippet)) continue
+		out.push(snippet)
+	}
+	return out
+}
+
+const EmbeddedMTextSnippets: DXFParserSnippet[] = createEmbeddedMTextSnippets()
+
+const parseEmbeddedMText: DXFParser = createRecordParser(EmbeddedMTextSnippets)
+
+/**
+ * `101 Embedded Object` of a multiline ATTRIB / ATTDEF: the rest of the
+ * record is the attribute's MTEXT. Its groups are read into `embeddedMText`
+ * with the MTEXT field names (`insertionPoint` 10, `direction` 11,
+ * `height` 40, `width` 41, `annotationHeight` 46, `attachmentPoint` 71,
+ * `drawingDirection` 72, `text` 1/3, `lineSpacingStyle` 73,
+ * `lineSpacing` 44, `rotation` 50, ...), so they never replace the
+ * attribute's own fields. No default values are added.
+ */
+export const EmbeddedMTextSnippet: DXFParserSnippet = {
+	code: [101],
+	parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+		const next = scanner.next()
+		if (next.code == 0) {
+			scanner.rewind()
+			return null
+		}
+		const embedded = new UTSJSONObject()
+		parseEmbeddedMText(next, scanner, embedded)
+		entity.set('embeddedMText', embedded)
+		return null
+	},
+}

@@ -1,0 +1,69 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity, PointParser } from '../../shared/parserGenerator.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
+
+/**
+ * ARC: { center, radius, startAngle, endAngle, thickness, extrusionDirection, subclassMarker }
+ * plus the common entity fields.
+ */
+function createDefaultArcEntity(): UTSJSONObject {
+	const extrusion = new UTSJSONObject()
+	extrusion.set('x', 0)
+	extrusion.set('y', 0)
+	extrusion.set('z', 1)
+	const entity = new UTSJSONObject()
+	entity.set('extrusionDirection', extrusion)
+	return entity
+}
+
+const ArcEntityParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [210],
+		name: 'extrusionDirection',
+		parser: PointParser,
+	},
+	{
+		code: [51],
+		name: 'endAngle',
+		parser: Identity,
+	},
+	{
+		code: [50],
+		name: 'startAngle',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+	{
+		code: [40],
+		name: 'radius',
+		parser: Identity,
+	},
+	{
+		code: [10],
+		name: 'center',
+		parser: PointParser,
+	},
+	{
+		code: [39],
+		name: 'thickness',
+		parser: Identity,
+	},
+	{
+		// skip for AcDbCircle
+		code: [100],
+	},
+] as DXFParserSnippet[]).concat(CommonEntitySnippets)
+
+const arcParser: DXFParser = createRecordParser(ArcEntityParserSnippets, createDefaultArcEntity())
+
+export const ArcEntityName = 'ARC'
+
+export const parseArcEntity: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	arcParser(curr, scanner, entity)
+	return entity
+}

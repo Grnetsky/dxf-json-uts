@@ -1,0 +1,19 @@
+import { DxfArrayScanner } from '../scanner/DxfArrayScanner.uts'
+
+/**
+ * Some entities contain an embedded object started by group 101. All the
+ * rest of the record must not be read as entity attributes. Leaves the
+ * scanner before the next `0` group.
+ */
+export function skipEmbeddedObject(scanner: DxfArrayScanner): void {
+	// Ensure proper start group.
+	scanner.rewind()
+	let curr = scanner.next()
+	if (curr.code != 101) {
+		throw new Error('Bad call for skipEmbeddedObject()')
+	}
+	do {
+		curr = scanner.next()
+	} while (curr.code != 0)
+	scanner.rewind()
+}

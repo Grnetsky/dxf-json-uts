@@ -1,0 +1,112 @@
+import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity } from '../shared/parserGenerator.uts'
+import { isMatched } from '../shared/isMatched.uts'
+import { ensureArray } from '../shared/json.uts'
+import { parseAppIdTableEntry } from './appId/parser.uts'
+import { parseBlockRecordTable } from './blockRecord/parser.uts'
+import { parseDimStyle } from './dimStyle/parser.uts'
+import { parseLayerTable } from './layer/parser.uts'
+import { parseLTypeTable } from './ltype/parser.uts'
+import { parseStyleTable } from './style/parser.uts'
+import { parseUcsTableEntry } from './ucs/parser.uts'
+import { parseViewTableEntry } from './view/parser.uts'
+import { parseVPortTable } from './vport/parser.uts'
+
+function createTableParsers(): Map<string, DXFParser> {
+	const parsers = new Map<string, DXFParser>()
+	parsers.set('APPID', parseAppIdTableEntry)
+	parsers.set('BLOCK_RECORD', parseBlockRecordTable)
+	parsers.set('DIMSTYLE', parseDimStyle)
+	parsers.set('LAYER', parseLayerTable)
+	parsers.set('LTYPE', parseLTypeTable)
+	parsers.set('STYLE', parseStyleTable)
+	parsers.set('UCS', parseUcsTableEntry)
+	parsers.set('VIEW', parseViewTableEntry)
+	parsers.set('VPORT', parseVPortTable)
+	return parsers
+}
+
+const TableParsers: Map<string, DXFParser> = createTableParsers()
+
+const CommonTableParserSnippets: DXFParserSnippet[] = [
+	{
+		code: [70],
+		name: 'maxNumberOfEntries',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+	{
+		code: [330],
+		name: 'ownerObjectId',
+		parser: Identity,
+	},
+	{
+		// ACAD_XDICTIONARY, ignore
+		code: [102],
+	},
+	{
+		code: [360],
+		isMultiple: true,
+	},
+	{
+		code: [102],
+	},
+	{
+		code: [5],
+		name: 'handle',
+		parser: Identity,
+	},
+	{
+		code: [2],
+		name: 'name',
+		parser: Identity,
+	},
+]
+
+const parseCommonTable: DXFParser = createRecordParser(CommonTableParserSnippets)
+
+/** TABLES section: `{ [tableName]: { name, handle, ..., entries: [...] } }`. */
+export function parseTables(start: ScannerGroup, scanner: DxfArrayScanner): UTSJSONObject {
+	const tables = new UTSJSONObject()
+	let curr = start
+
+	while (!isMatched(curr, 0, 'EOF')) {
+		if (isMatched(curr, 0, 'ENDSEC')) break
+
+		if (isMatched(curr, 0, 'TABLE')) {
+			curr = scanner.next()
+
+			const table = new UTSJSONObject()
+			const entries: Array<any> = []
+			table.set('entries', entries)
+			parseCommonTable(curr, scanner, table)
+			tables.set(`${table.get('name')}`, table)
+		}
+
+		if (isMatched(curr, 0, null) && !isMatched(curr, 0, 'ENDTAB')) {
+			const name = `${curr.value}`
+			curr = scanner.next()
+
+			const parseTable = TableParsers.get(name)
+			if (parseTable == null) {
+				if (scanner.debug) console.warn(`parseTable: Invalid table name '${name}'`)
+				curr = scanner.next()
+				continue
+			}
+
+			const record = new UTSJSONObject()
+			parseTable(curr, scanner, record)
+			const table = tables.get(name)
+			if (table != null && table instanceof UTSJSONObject) {
+				ensureArray(table, 'entries').push(record)
+			}
+		}
+		curr = scanner.next()
+	}
+
+	return tables
+}

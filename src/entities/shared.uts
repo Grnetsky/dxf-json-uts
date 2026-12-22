@@ -1,8 +1,11 @@
 import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
 import { parseExtensions } from '../shared/extensions.uts'
 import { DXFParserSnippet, Identity, ToBoolean } from '../shared/parserGenerator.uts'
-import { toBoolean } from '../shared/json.uts'
+import { ensureArray, toBoolean } from '../shared/json.uts'
 import { XDataParserSnippets } from '../shared/xdata.uts'
+
+/** Parses one entity; `curr` is the first group after `0 <TYPE>`. */
+export type EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup) => UTSJSONObject
 
 /** Shadow mode of an entity (group 284). */
 export class ShadowMode {
@@ -146,3 +149,66 @@ export const CommonEntitySnippets: DXFParserSnippet[] = XDataParserSnippets.conc
 		parser: Identity,
 	},
 ] as DXFParserSnippet[])
+
+/**
+ * The entity whose long string is complete (a second group 1 was seen).
+ * Replaces the WeakSet of the TypeScript version: records are parsed one
+ * after another, so remembering the last closed one is enough.
+ */
+let longStringClosedEntity: UTSJSONObject | null = null
+
+function isLongStringClosed(entity: UTSJSONObject): boolean {
+	const closed = longStringClosedEntity
+	return closed != null && closed === entity
+}
+
+/**
+ * Long text split into `3` chunks followed by a final `1` group, stored as
+ * one string in `fieldName`. With `linesFieldName`, each line (`1` starts a
+ * line, `3` continues it) is also kept in that array.
+ *
+ * Like the TypeScript version, this keeps the temporary `_code3text` and
+ * `_code1text` fields in the entity (SURFACE removes them).
+ */
+export function createLongStringSnippet(fieldName: string, linesFieldName: string | null = null): DXFParserSnippet[] {
+	const pushLine = (entity: UTSJSONObject, value: any, append: boolean): void => {
+		if (linesFieldName == null) return
+		const lines = ensureArray(entity, linesFieldName)
+		if (append && lines.length > 0) {
+			lines[lines.length - 1] = `${lines[lines.length - 1]}${value}`
+		} else {
+			lines.push(`${value}`)
+		}
+	}
+
+	return [
+		{
+			code: [3],
+			name: fieldName,
+			isMultiple: true,
+			isReducible: true,
+			parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+				pushLine(entity, curr.value, true)
+				if (isLongStringClosed(entity)) return entity.get(fieldName)
+				const code3text = (entity.getString('_code3text') ?? '') + `${curr.value}`
+				entity.set('_code3text', code3text)
+				return code3text + (entity.getString('_code1text') ?? '')
+			},
+		},
+		{
+			code: [1],
+			name: fieldName,
+			isMultiple: true,
+			isReducible: true,
+			parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+				pushLine(entity, curr.value, false)
+				if (entity.get('_code1text') != null) {
+					longStringClosedEntity = entity
+				}
+				if (isLongStringClosed(entity)) return entity.get(fieldName)
+				entity.set('_code1text', curr.value)
+				return (entity.getString('_code3text') ?? '') + `${curr.value}`
+			},
+		},
+	] as DXFParserSnippet[]
+}

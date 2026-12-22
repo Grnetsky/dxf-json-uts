@@ -1,0 +1,4 @@
+export class LayoutControlFlag {
+	static PSLTSCALE: number = 1
+	static LIMCHECK: number = 2
+}

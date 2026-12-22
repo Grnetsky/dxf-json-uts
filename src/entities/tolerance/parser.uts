@@ -1,0 +1,50 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity, PointParser } from '../../shared/parserGenerator.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
+
+/**
+ * TOLERANCE: { styleName, position, text, extrusionDirection,
+ * xAxisDirection, subclassMarker } plus the common entity fields.
+ */
+const ToleranceEntityParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [11],
+		name: 'xAxisDirection',
+		parser: PointParser,
+	},
+	{
+		code: [210],
+		name: 'extrusionDirection',
+		parser: PointParser,
+	},
+	{
+		code: [1],
+		name: 'text',
+		parser: Identity,
+	},
+	{
+		code: [10],
+		name: 'position',
+		parser: PointParser,
+	},
+	{
+		code: [3],
+		name: 'styleName',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonEntitySnippets)
+
+const toleranceParser: DXFParser = createRecordParser(ToleranceEntityParserSnippets)
+
+export const ToleranceEntityName = 'TOLERANCE'
+
+export const parseToleranceEntity: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	toleranceParser(curr, scanner, entity)
+	return entity
+}

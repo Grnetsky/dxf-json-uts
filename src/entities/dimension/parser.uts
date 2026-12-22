@@ -1,0 +1,289 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { parsePoint } from '../../shared/parsePoint.uts'
+import {
+	Abort,
+	createParser,
+	createRecordParser,
+	DXFParser,
+	DXFParserSnippet,
+	Identity,
+	PointParser,
+} from '../../shared/parserGenerator.uts'
+import { DimStyleVariablesSchema } from '../../tables/dimStyle/consts.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
+
+/**
+ * DIMENSION: { version, name, definitionPoint, textPoint, insertionPoint,
+ * obliqueAngle, dimensionType, attachmentPoint, textLineSpacingStyle,
+ * measurement, text, textRotation, ocsRotation, extrusionDirection,
+ * styleName, subclassMarker } plus the fields of the subclass group
+ * (aligned/rotated: subDefinitionPoint1/2, rotationAngle; angular:
+ * subDefinitionPoint1/2, centerPoint, arcPoint; ordinate:
+ * subDefinitionPoint1/2; radial/diametric: subDefinitionPoint, leaderLength),
+ * DIMSTYLE overrides stored by variable name (DIMSCALE, ...) and the common
+ * entity fields.
+ */
+
+/**
+ * `DimStyleVariablesSchema.map((schema) => ({ ...schema, parser: Identity }))`
+ * of the TypeScript version: one snippet per DIMSTYLE variable.
+ */
+function createDimStyleVariableSnippets(): DXFParserSnippet[] {
+	const snippets: DXFParserSnippet[] = []
+	for (let i = 0; i < DimStyleVariablesSchema.length; i++) {
+		const schema = DimStyleVariablesSchema[i]
+		const name: string = schema.name
+		const code: number = schema.code
+		const snippet: DXFParserSnippet = {
+			code: [code],
+			name: name,
+			parser: Identity,
+		}
+		snippets.push(snippet)
+	}
+	return snippets
+}
+
+export const DimStyleVariableSnippets: DXFParserSnippet[] = createDimStyleVariableSnippets()
+
+export const CommonDimensionSnippets: DXFParserSnippet[] = [
+	{
+		code: [3],
+		name: 'styleName',
+		parser: Identity,
+	},
+	{
+		code: [210],
+		name: 'extrusionDirection',
+		parser: PointParser,
+	},
+	{
+		code: [51],
+		name: 'ocsRotation',
+		parser: Identity,
+	},
+	{
+		code: [53],
+		name: 'textRotation',
+		parser: Identity,
+	},
+	{
+		code: [1],
+		name: 'text',
+		parser: Identity,
+	},
+	{
+		code: [42],
+		name: 'measurement',
+		parser: Identity,
+	},
+	{
+		code: [72],
+		name: 'textLineSpacingStyle',
+		parser: Identity,
+	},
+	{
+		code: [71],
+		name: 'attachmentPoint',
+		parser: Identity,
+	},
+	{
+		code: [70],
+		name: 'dimensionType',
+		parser: Identity,
+	},
+	{
+		// "Insertion point for clones of a dimension—Baseline and Continue".
+		// R12 (and some writers) put it in the common AcDbDimension group, newer
+		// files put it in AcDbAlignedDimension. Both are the same property; a value
+		// already read from the subclass group is never replaced by this one.
+		code: [12],
+		name: 'insertionPoint',
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			const point = parsePoint(scanner)
+			return entity.get('insertionPoint') ?? point
+		},
+	},
+	{
+		// 52: oblique angle of extension lines. Same rule as 12 above: some
+		// writers put it in the common AcDbDimension group; a value read from
+		// AcDbAlignedDimension is never replaced by this one.
+		code: [52],
+		name: 'obliqueAngle',
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			return entity.get('obliqueAngle') ?? curr.value
+		},
+	},
+	{
+		code: [11],
+		name: 'textPoint',
+		parser: PointParser,
+	},
+	{
+		code: [10],
+		name: 'definitionPoint',
+		parser: PointParser,
+	},
+	{
+		code: [2],
+		name: 'name',
+		parser: Identity,
+	},
+	{
+		code: [280],
+		name: 'version',
+		parser: Identity,
+	},
+	{
+		// Skip AcDbDimension
+		code: [100],
+	},
+] as DXFParserSnippet[]
+
+export const AlignedDimensionSnippets: DXFParserSnippet[] = [
+	{
+		// Skip possible AcDbRotatedDimension
+		code: [100],
+	},
+	{
+		code: [52],
+		name: 'obliqueAngle',
+		parser: Identity,
+	},
+	{
+		code: [50],
+		name: 'rotationAngle',
+		parser: Identity,
+	},
+	{
+		code: [14],
+		name: 'subDefinitionPoint2',
+		parser: PointParser,
+	},
+	{
+		code: [13],
+		name: 'subDefinitionPoint1',
+		parser: PointParser,
+	},
+	{
+		code: [12],
+		name: 'insertionPoint',
+		parser: PointParser,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]
+
+export const AngularDimensionSnippets: DXFParserSnippet[] = [
+	{
+		code: [16],
+		name: 'arcPoint',
+		parser: PointParser,
+	},
+	{
+		code: [15],
+		name: 'centerPoint',
+		parser: PointParser,
+	},
+	{
+		code: [14],
+		name: 'subDefinitionPoint2',
+		parser: PointParser,
+	},
+	{
+		code: [13],
+		name: 'subDefinitionPoint1',
+		parser: PointParser,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]
+
+export const OrdinateDimensionSnippets: DXFParserSnippet[] = [
+	{
+		code: [14],
+		name: 'subDefinitionPoint2',
+		parser: PointParser,
+	},
+	{
+		code: [13],
+		name: 'subDefinitionPoint1',
+		parser: PointParser,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]
+
+export const RadialDimensionSnippets: DXFParserSnippet[] = [
+	{
+		code: [40],
+		name: 'leaderLength',
+		parser: Identity,
+	},
+	{
+		code: [15],
+		name: 'subDefinitionPoint',
+		parser: PointParser,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]
+
+function getSnippetForType(subclassMarker: any): DXFParser | null {
+	if (subclassMarker == 'AcDbAlignedDimension') {
+		return createParser(AlignedDimensionSnippets)
+	}
+	if (subclassMarker == 'AcDb3PointAngularDimension' || subclassMarker == 'AcDb2LineAngularDimension') {
+		return createParser(AngularDimensionSnippets)
+	}
+	if (subclassMarker == 'AcDbOrdinateDimension') {
+		return createParser(OrdinateDimensionSnippets)
+	}
+	if (subclassMarker == 'AcDbRadialDimension' || subclassMarker == 'AcDbDiametricDimension') {
+		return createParser(RadialDimensionSnippets)
+	}
+	return null
+}
+
+export const DimensionSnippets: DXFParserSnippet[] = ([
+	{
+		code: [100],
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			const subclassMarker = curr.value
+			const parser = getSnippetForType(subclassMarker)
+
+			if (parser == null) {
+				return Abort
+			}
+			parser(curr, scanner, entity)
+			return null
+		},
+		pushContext: true, // since code 40 collides at leaderLength and DIMSCALE, we have to separate context
+	},
+] as DXFParserSnippet[])
+	// DIMSTYLE overrides may occur in front of the specific dimension type
+	.concat(DimStyleVariableSnippets)
+	.concat(CommonDimensionSnippets)
+	.concat(CommonEntitySnippets)
+
+const dimensionParser: DXFParser = createRecordParser(DimensionSnippets)
+
+export const DimensionEntityName = 'DIMENSION'
+
+export const parseDimension: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	dimensionParser(curr, scanner, entity)
+	return entity
+}

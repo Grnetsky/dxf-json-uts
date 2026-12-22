@@ -1,0 +1,56 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity, PointParser } from '../../shared/parserGenerator.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
+
+/**
+ * CIRCLE: { center, radius, thickness, extrusionDirection, subclassMarker }
+ * plus the common entity fields.
+ */
+function createDefaultCircleEntity(): UTSJSONObject {
+	const extrusion = new UTSJSONObject()
+	extrusion.set('x', 0)
+	extrusion.set('y', 0)
+	extrusion.set('z', 1)
+	const entity = new UTSJSONObject()
+	entity.set('thickness', 0)
+	entity.set('extrusionDirection', extrusion)
+	return entity
+}
+
+const CircleEntityParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [210],
+		name: 'extrusionDirection',
+		parser: PointParser,
+	},
+	{
+		code: [40],
+		name: 'radius',
+		parser: Identity,
+	},
+	{
+		code: [10],
+		name: 'center',
+		parser: PointParser,
+	},
+	{
+		code: [39],
+		name: 'thickness',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonEntitySnippets)
+
+const circleParser: DXFParser = createRecordParser(CircleEntityParserSnippets, createDefaultCircleEntity())
+
+export const CircleEntityName = 'CIRCLE'
+
+export const parseCircleEntity: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	circleParser(curr, scanner, entity)
+	return entity
+}

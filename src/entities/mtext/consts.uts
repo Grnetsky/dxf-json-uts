@@ -1,0 +1,5 @@
+export class MTextDrawingDirection {
+	static LEFT_TO_RIGHT: number = 1
+	static TOP_TO_BOTTOM: number = 3
+	static BY_STYLE: number = 5
+}

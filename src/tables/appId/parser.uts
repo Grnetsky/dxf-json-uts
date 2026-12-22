@@ -1,0 +1,26 @@
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity } from '../../shared/parserGenerator.uts'
+import { CommonTableEntryParserSnippets } from '../shared.uts'
+
+/**
+ * APPID table entry: { flag, appName, subclassMarker }
+ * plus the common table entry fields (handle, ownerObjectId, xdata).
+ */
+export const AppIdTableParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [70],
+		name: 'flag',
+		parser: Identity,
+	},
+	{
+		code: [2],
+		name: 'appName',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonTableEntryParserSnippets)
+
+export const parseAppIdTableEntry: DXFParser = createRecordParser(AppIdTableParserSnippets)

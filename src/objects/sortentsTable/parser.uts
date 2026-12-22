@@ -1,0 +1,32 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { DXFParserSnippet, Identity } from '../../shared/parserGenerator.uts'
+import { CommonObjectSnippets } from '../shared.uts'
+
+/**
+ * SORTENTSTABLE object (AcDbSortentsTable):
+ * { subclassMarker, blockRecordSoftId, entries: { entityId, sortHandle? }[] }.
+ *
+ * Group 331 (entity handle) is followed by group 5 (sort handle). The pair is
+ * read here so the repeated code 5 is not confused with the object handle.
+ */
+export const SortentsTableSnippets: DXFParserSnippet[] = ([
+	{
+		code: [331],
+		name: 'entries',
+		isMultiple: true,
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			const entry = new UTSJSONObject()
+			entry.set('entityId', curr.value)
+			const next = scanner.next()
+			if (next.code == 5) {
+				entry.set('sortHandle', next.value)
+			} else {
+				scanner.rewind()
+			}
+			return entry
+		},
+	},
+	// second 330 (after the subclass marker): owner block record
+	{ code: [330], name: 'blockRecordSoftId', parser: Identity },
+	{ code: [100], name: 'subclassMarker', parser: Identity },
+] as DXFParserSnippet[]).concat(CommonObjectSnippets)

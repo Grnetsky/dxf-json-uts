@@ -1,0 +1,126 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { isMatched } from '../../shared/isMatched.uts'
+import { parseExtensions } from '../../shared/extensions.uts'
+import { parseXData } from '../../shared/xdata.uts'
+import { ensureArray, toBoolean } from '../../shared/json.uts'
+import { EntityParseFn } from '../shared.uts'
+
+/**
+ * ACAD_PROXY_ENTITY: { subclassMarker, proxyEntityClassId,
+ * applicationEntityClassId, originalDxfName, graphicsDataSize, graphicsData,
+ * entityDataSize, entityData, unknownDataSize, unknownData, linkedObjectIds,
+ * objectDrawingFormat, originalDataFormat } plus the common entity fields.
+ *
+ * Binary section that the following 310/311 groups belong to:
+ * 'graphics' | 'entity' | 'unknown' | 'none'.
+ */
+function appendString(entity: UTSJSONObject, key: string, value: any): void {
+	entity.set(key, (entity.getString(key) ?? '') + `${value}`)
+}
+
+export const AcadProxyEntityName = 'ACAD_PROXY_ENTITY'
+
+export const parseAcadProxyEntity: EntityParseFn = (scanner: DxfArrayScanner, start: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	let curr = start
+	let binarySection: string = 'none'
+	let inProxySubclass = false
+
+	while (!isMatched(curr, 0, 'EOF')) {
+		const code = curr.code
+		if (code == 100) {
+			if (curr.value == 'AcDbProxyEntity') {
+				entity.set('subclassMarker', 'AcDbProxyEntity')
+				inProxySubclass = true
+			}
+		} else if (code == 90) {
+			entity.set('proxyEntityClassId', curr.value)
+			binarySection = 'none'
+		} else if (code == 91) {
+			entity.set('applicationEntityClassId', curr.value)
+			binarySection = 'none'
+		} else if (code == 1) {
+			if (inProxySubclass) {
+				entity.set('originalDxfName', `${curr.value}`)
+			}
+		} else if (code == 92 || code == 160) {
+			entity.set('graphicsDataSize', curr.value)
+			binarySection = 'graphics'
+		} else if (code == 93 || code == 161) {
+			entity.set('entityDataSize', curr.value)
+			binarySection = 'entity'
+		} else if (code == 96 || code == 162) {
+			entity.set('unknownDataSize', curr.value)
+			binarySection = 'unknown'
+		} else if (code == 310) {
+			if (binarySection == 'graphics') {
+				appendString(entity, 'graphicsData', curr.value)
+			} else if (binarySection == 'entity') {
+				appendString(entity, 'entityData', curr.value)
+			}
+		} else if (code == 311) {
+			if (binarySection == 'unknown') {
+				appendString(entity, 'unknownData', curr.value)
+			}
+		} else if (code == 330 || code == 340 || code == 350 || code == 360) {
+			binarySection = 'none'
+			if (inProxySubclass) {
+				ensureArray(entity, 'linkedObjectIds').push(`${curr.value}`)
+			} else if (code == 330) {
+				entity.set('ownerBlockRecordSoftId', `${curr.value}`)
+			}
+		} else if (code == 94) {
+			binarySection = 'none'
+		} else if (code == 95) {
+			entity.set('objectDrawingFormat', curr.value)
+		} else if (code == 70) {
+			entity.set('originalDataFormat', curr.value)
+		} else if (code == 5) {
+			entity.set('handle', `${curr.value}`)
+		} else if (code == 102) {
+			parseExtensions(curr, scanner, entity)
+		} else if (code == 67) {
+			entity.set('isInPaperSpace', toBoolean(curr.value))
+		} else if (code == 8) {
+			entity.set('layer', `${curr.value}`)
+		} else if (code == 6) {
+			entity.set('lineType', `${curr.value}`)
+		} else if (code == 347) {
+			entity.set('materialObjectHardId', `${curr.value}`)
+		} else if (code == 62) {
+			entity.set('colorIndex', curr.value)
+		} else if (code == 370) {
+			entity.set('lineweight', curr.value)
+		} else if (code == 48) {
+			entity.set('lineTypeScale', curr.value)
+		} else if (code == 60) {
+			entity.set('isVisible', toBoolean(curr.value))
+			entity.set('isInvisible', toBoolean(curr.value))
+		} else if (code == 420) {
+			entity.set('color', curr.value)
+		} else if (code == 430) {
+			entity.set('colorName', `${curr.value}`)
+		} else if (code == 440) {
+			entity.set('transparency', curr.value)
+		} else if (code == 380) {
+			entity.set('plotStyleType', curr.value)
+		} else if (code == 390) {
+			entity.set('plotStyleHardId', `${curr.value}`)
+		} else if (code == 284) {
+			entity.set('shadowMode', curr.value)
+		} else if (code == 410) {
+			entity.set('layoutTabName', `${curr.value}`)
+		} else if (code == 1001) {
+			const xdata = parseXData(curr, scanner, entity)
+			if (xdata != null) ensureArray(entity, 'xdata').push(xdata)
+		} else if (code == 0) {
+			scanner.rewind()
+			return entity
+		}
+		// any other group is unknown: skip it and keep reading to the end of the record
+		curr = scanner.next()
+	}
+
+	scanner.rewind()
+	return entity
+}

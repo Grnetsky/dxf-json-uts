@@ -1,0 +1,9 @@
+/** SPLINE flags (group 70, bit-coded). */
+export class SplineFlag {
+	static NONE: number = 0
+	static CLOSED: number = 1
+	static PERIODIC: number = 2
+	static RATIONAL: number = 4
+	static PLANAR: number = 8
+	static LINEAR: number = 16 // set PLANAR bit also
+}

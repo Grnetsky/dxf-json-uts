@@ -1,0 +1,6 @@
+export class LineTypeElementType {
+	static NONE: number = 0
+	static AbsoluteRotation: number = 1
+	static TextEmbedded: number = 2
+	static ShapeEmbedded: number = 4
+}

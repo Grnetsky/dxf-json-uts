@@ -1,0 +1,35 @@
+import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
+import { DXFParserSnippet, Identity } from '../shared/parserGenerator.uts'
+import { isMatched } from '../shared/isMatched.uts'
+import { XDataParserSnippets } from '../shared/xdata.uts'
+
+/** Snippets shared by all table entries. Put them first in an entry's list. */
+export const CommonTableEntryParserSnippets: DXFParserSnippet[] = XDataParserSnippets.concat([
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+	{
+		code: [330],
+		name: 'ownerObjectId',
+		parser: Identity,
+	},
+	{
+		code: [102],
+		isMultiple: true,
+		parser: (start: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			let curr = start
+			while (!isMatched(curr, 0, 'EOF') && !isMatched(curr, 102, '}')) {
+				curr = scanner.next()
+			}
+			return null
+		},
+	},
+	{
+		// not applied to DIMSTYLE
+		code: [5],
+		name: 'handle',
+		parser: Identity,
+	},
+] as DXFParserSnippet[])

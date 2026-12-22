@@ -1,0 +1,142 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createParser, createRecordParser, DXFParser, DXFParserSnippet, Identity, PointParser } from '../../shared/parserGenerator.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
+
+/**
+ * MLINE: { subclassMarker, name, styleObjectHandle, scale, justification,
+ * flags, vertexCount, styleCount, startPosition, extrusionDirection,
+ * segments } plus the common entity fields.
+ *
+ * segment: { position, direction, miterDirection, elements }
+ * element: { parameterCount, parameters, fillCount, fillParameters }
+ */
+export const MLineElementParser: DXFParserSnippet[] = [
+	{
+		code: [42],
+		name: 'fillParameters',
+		parser: Identity,
+		isMultiple: true,
+	},
+	{
+		code: [75],
+		name: 'fillCount',
+		parser: Identity,
+	},
+	{
+		code: [41],
+		name: 'parameters',
+		parser: Identity,
+		isMultiple: true,
+	},
+	{
+		code: [74],
+		name: 'parameterCount',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]
+
+const mlineElementParser: DXFParser = createParser(MLineElementParser)
+
+export const MLineSegmentParser: DXFParserSnippet[] = [
+	{
+		code: [74, 41, 75, 42],
+		name: 'elements',
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			const element = new UTSJSONObject()
+			mlineElementParser(curr, scanner, element)
+			return element
+		},
+		isMultiple: true,
+	},
+	{
+		code: [13],
+		name: 'miterDirection',
+		parser: PointParser,
+	},
+	{
+		code: [12],
+		name: 'direction',
+		parser: PointParser,
+	},
+	{
+		code: [11],
+		name: 'position',
+		parser: PointParser,
+	},
+] as DXFParserSnippet[]
+
+const mlineSegmentParser: DXFParser = createParser(MLineSegmentParser)
+
+export const MLineDXFEntitySnippet: DXFParserSnippet[] = ([
+	{
+		code: [11, 12, 13],
+		name: 'segments',
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			const segment = new UTSJSONObject()
+			mlineSegmentParser(curr, scanner, segment)
+			return segment
+		},
+		isMultiple: true,
+	},
+	{
+		code: [210],
+		name: 'extrusionDirection',
+		parser: PointParser,
+	},
+	{
+		code: [10],
+		name: 'startPosition',
+		parser: PointParser,
+	},
+	{
+		code: [73],
+		name: 'styleCount',
+		parser: Identity,
+	},
+	{
+		code: [72],
+		name: 'vertexCount',
+		parser: Identity,
+	},
+	{
+		code: [71],
+		name: 'flags',
+		parser: Identity,
+	},
+	{
+		code: [70],
+		name: 'justification',
+		parser: Identity,
+	},
+	{
+		code: [40],
+		name: 'scale',
+		parser: Identity,
+	},
+	{
+		code: [340],
+		name: 'styleObjectHandle',
+		parser: Identity,
+	},
+	{
+		code: [2],
+		name: 'name',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+		pushContext: true,
+	},
+] as DXFParserSnippet[]).concat(CommonEntitySnippets)
+
+const mlineParser: DXFParser = createRecordParser(MLineDXFEntitySnippet)
+
+export const MLineEntityName = 'MLINE'
+
+export const parseMLineEntity: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	mlineParser(curr, scanner, entity)
+	return entity
+}

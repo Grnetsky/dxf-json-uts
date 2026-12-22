@@ -1,0 +1,56 @@
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity } from '../../shared/parserGenerator.uts'
+import { DimStyleVariablesSchema } from './consts.uts'
+import { CommonTableEntryParserSnippets } from '../shared.uts'
+
+/**
+ * DIMSTYLE table entry: one field per dimension style variable (`DIMPOST`,
+ * `DIMSCALE`, ... see `DimStyleVariablesSchema`), standardFlag, name,
+ * subclassMarker, handle (group 105), plus ownerObjectId and xdata.
+ *
+ * Group 5 is `DIMBLK_OBSOLETE` here, so the common `5 → handle` snippet is
+ * left out.
+ */
+function createDimStyleVariableSnippets(): DXFParserSnippet[] {
+	const snippets: DXFParserSnippet[] = []
+	for (let i = 0; i < DimStyleVariablesSchema.length; i++) {
+		const schema = DimStyleVariablesSchema[i]
+		const name: string = schema.name
+		const code: number = schema.code
+		const snippet: DXFParserSnippet = {
+			code: [code],
+			name: name,
+			parser: Identity,
+		}
+		snippets.push(snippet)
+	}
+	return snippets
+}
+
+function isNotHandleSnippet(snippet: DXFParserSnippet): boolean {
+	return !(snippet.code.length == 1 && snippet.code[0] == 5)
+}
+
+const DimStyleTableParserSnippets: DXFParserSnippet[] = createDimStyleVariableSnippets().concat([
+	{
+		code: [70],
+		name: 'standardFlag',
+		parser: Identity,
+	},
+	{
+		code: [2],
+		name: 'name',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+	{
+		code: [105],
+		name: 'handle',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonTableEntryParserSnippets.filter((snippet: DXFParserSnippet): boolean => isNotHandleSnippet(snippet)))
+
+export const parseDimStyle: DXFParser = createRecordParser(DimStyleTableParserSnippets)

@@ -1,0 +1,5 @@
+export class ReservedLineweight {
+	static Standard: number = -3
+	static ByLayer: number = -2
+	static ByBlock: number = -1
+}

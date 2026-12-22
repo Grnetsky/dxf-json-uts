@@ -1,0 +1,4 @@
+export class ShadowType {
+	static RayTrace: number = 0
+	static ShadowMap: number = 1
+}

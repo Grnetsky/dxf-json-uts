@@ -1,12 +1,13 @@
 import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
 import { isMatched } from './isMatched.uts'
 import { ensureArray, ensureObject } from './json.uts'
+import { SnippetParser } from './parserGenerator.uts'
 
 /**
  * Parses `102 {appName` ... `102 }` application groups into
  * `entity.extensions[appName]` as `{ code, value }` items.
  */
-export function parseExtensions(start: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null {
+export const parseExtensions: SnippetParser = (start: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
 	let curr = start
 	while (isMatched(curr, 102, null)) {
 		const rawValue = curr.value as string

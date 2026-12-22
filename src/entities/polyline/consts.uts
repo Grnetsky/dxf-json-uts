@@ -1,0 +1,19 @@
+/** POLYLINE flags (group 70, bit-coded). */
+export class PolylineFlag {
+	static CLOSED_POLYLINE: number = 1
+	static CURVE_FIT: number = 2
+	static SPLINE_FIT: number = 4
+	static POLYLINE_3D: number = 8
+	static POLYGON_3D: number = 16
+	static CLOSED_POLYGON: number = 32
+	static POLYFACE: number = 64
+	static CONTINUOUS: number = 128
+}
+
+/** Smooth surface type of a POLYLINE (group 75). */
+export class SmoothType {
+	static NONE: number = 0
+	static QUADRATIC: number = 5
+	static CUBIC: number = 6
+	static BEZIER: number = 8
+}

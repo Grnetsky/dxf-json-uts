@@ -1,0 +1,45 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity, ToBoolean } from '../../shared/parserGenerator.uts'
+import { CommonEntitySnippets, createLongStringSnippet, EntityParseFn } from '../shared.uts'
+
+/**
+ * REGION: { subclassMarker, version, data, dataLines, hasRevisionGuid, guid }
+ * plus the common entity fields. Like the original, the temporary
+ * `_code3text` / `_code1text` fields of createLongStringSnippet are kept.
+ */
+const RegionEntityParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [2],
+		name: 'guid',
+		parser: Identity,
+	},
+	{
+		code: [290],
+		name: 'hasRevisionGuid',
+		parser: ToBoolean,
+	},
+] as DXFParserSnippet[])
+	.concat(createLongStringSnippet('data', 'dataLines'))
+	.concat([
+		{
+			code: [70],
+			name: 'version',
+			parser: Identity,
+		},
+		{
+			code: [100],
+			name: 'subclassMarker',
+			parser: Identity,
+		},
+	] as DXFParserSnippet[])
+	.concat(CommonEntitySnippets)
+
+const regionParser: DXFParser = createRecordParser(RegionEntityParserSnippets)
+
+export const RegionEntityName = 'REGION'
+
+export const parseRegionEntity: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	regionParser(curr, scanner, entity)
+	return entity
+}

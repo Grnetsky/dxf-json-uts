@@ -1,0 +1,88 @@
+import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParserSnippet } from '../shared/parserGenerator.uts'
+import { ensureArray } from '../shared/json.uts'
+import { LayoutSnippets } from './layout/parser.uts'
+import { PlotSettingsSnippets } from './plotSettings/parser.uts'
+import { DictionarySnippets, DictionaryWithDefaultSnippets } from './dictionary/parser.uts'
+import { XRecordDXFObjectSnippet } from './xrecord/parser.uts'
+import { ScaleSnippets } from './scale/parser.uts'
+import { DictionaryVarSnippets } from './dictionaryVar/parser.uts'
+import { WipeoutVariablesSnippets } from './wipeoutVariables/parser.uts'
+import { RasterVariablesSnippets } from './rasterVariables/parser.uts'
+import { SortentsTableSnippets } from './sortentsTable/parser.uts'
+import { CommonObjectSnippets } from './shared.uts'
+import { SpatialFilterSnippets } from './spatial_filter/parser.uts'
+import { ImageDefSnippets } from './imageDef/parser.uts'
+import { MLeaderStyleSnippets } from './mleaderStyle/parser.uts'
+import { MLineStyleSnippets } from './mlineStyle/parser.uts'
+import { GroupSnippets } from './group/parser.uts'
+import { LayerFilterSnippets } from './layer_filter/parser.uts'
+import { LayerIndexSnippets } from './layer_index/parser.uts'
+import { DimAssocSnippets } from './dimassoc/parser.uts'
+
+function createObjectSchemas(): Map<string, DXFParserSnippet[]> {
+	const schemas = new Map<string, DXFParserSnippet[]>()
+	schemas.set('LAYOUT', LayoutSnippets)
+	schemas.set('PLOTSETTINGS', PlotSettingsSnippets)
+	schemas.set('DICTIONARY', DictionarySnippets)
+	schemas.set('SPATIAL_FILTER', SpatialFilterSnippets)
+	schemas.set('IMAGEDEF', ImageDefSnippets)
+	schemas.set('MLEADERSTYLE', MLeaderStyleSnippets)
+	schemas.set('MLINESTYLE', MLineStyleSnippets)
+	schemas.set('GROUP', GroupSnippets)
+	schemas.set('LAYER_FILTER', LayerFilterSnippets)
+	schemas.set('LAYER_INDEX', LayerIndexSnippets)
+	schemas.set('DIMASSOC', DimAssocSnippets)
+	schemas.set('ACDBDICTIONARYWDFLT', DictionaryWithDefaultSnippets)
+	schemas.set('XRECORD', XRecordDXFObjectSnippet)
+	schemas.set('SCALE', ScaleSnippets)
+	schemas.set('DICTIONARYVAR', DictionaryVarSnippets)
+	schemas.set('WIPEOUTVARIABLES', WipeoutVariablesSnippets)
+	schemas.set('RASTERVARIABLES', RasterVariablesSnippets)
+	schemas.set('SORTENTSTABLE', SortentsTableSnippets)
+	return schemas
+}
+
+const ObjectSchemas: Map<string, DXFParserSnippet[]> = createObjectSchemas()
+
+/**
+ * OBJECTS section: `{ byName: { [objectType]: object[] } }`.
+ * Object types without a dedicated parser keep their common fields and every
+ * other group raw in `groups` ({ code, value }, file order).
+ */
+export function parseObjects(start: ScannerGroup, scanner: DxfArrayScanner): UTSJSONObject {
+	const byName = new UTSJSONObject()
+	let curr = start
+
+	while (curr.code != 0 || (curr.value != 'EOF' && curr.value != 'ENDSEC')) {
+		const objectName = `${curr.value}`
+		const dedicated = ObjectSchemas.get(objectName)
+		const snippets = dedicated ?? CommonObjectSnippets
+
+		if (curr.code == 0 && snippets.length > 0) {
+			const parser = createRecordParser(snippets, null, dedicated != null ? null : 'groups')
+			const parsedObject = new UTSJSONObject()
+			parsedObject.set('name', objectName)
+
+			curr = scanner.next()
+
+			if (parser(curr, scanner, parsedObject)) {
+				ensureArray(byName, objectName).push(parsedObject)
+				// an object right before EOF (no ENDSEC): peek would throw, so stop
+				if (scanner.isEOF()) {
+					curr = new ScannerGroup(0, 'EOF')
+				} else {
+					curr = scanner.peek()
+				}
+			} else {
+				curr = scanner.next()
+			}
+		} else {
+			curr = scanner.next()
+		}
+	}
+
+	const result = new UTSJSONObject()
+	result.set('byName', byName)
+	return result
+}

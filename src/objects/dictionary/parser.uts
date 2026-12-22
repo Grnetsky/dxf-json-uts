@@ -1,0 +1,65 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { DXFParserSnippet, Identity, ToBoolean } from '../../shared/parserGenerator.uts'
+import { CommonObjectSnippets } from '../shared.uts'
+
+/**
+ * DICTIONARY: { subclassMarker, isHardOwned, recordCloneFlag,
+ * entries: { name, objectSoftId?, objectHardId? }[] } plus the common object fields.
+ */
+export const DictionarySnippets: DXFParserSnippet[] = ([
+	{
+		code: [3],
+		name: 'entries',
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			const entry = new UTSJSONObject()
+			entry.set('name', curr.value)
+
+			const next = scanner.next()
+
+			if (next.code == 350) {
+				entry.set('objectSoftId', next.value)
+			} else if (next.code == 360) {
+				entry.set('objectHardId', next.value)
+			} else {
+				// not our group: put it back into the stream
+				scanner.rewind()
+			}
+
+			return entry
+		},
+		isMultiple: true,
+	},
+	{
+		code: [281],
+		name: 'recordCloneFlag',
+		parser: Identity,
+	},
+	{
+		code: [280],
+		name: 'isHardOwned',
+		parser: ToBoolean,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonObjectSnippets)
+
+/**
+ * ACDBDICTIONARYWDFLT (DXF name of DICTIONARYWDFLT): a DICTIONARY (AcDbDictionary) followed by
+ * `100 AcDbDictionaryWithDefault` and `340` (hard pointer to the default object).
+ * Adds { defaultObjectHardId }.
+ */
+export const DictionaryWithDefaultSnippets: DXFParserSnippet[] = ([
+	{
+		// second marker `100 AcDbDictionaryWithDefault`; `subclassMarker` keeps
+		// the first one (AcDbDictionary)
+		code: [100],
+	},
+	{
+		code: [340],
+		name: 'defaultObjectHardId',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(DictionarySnippets)

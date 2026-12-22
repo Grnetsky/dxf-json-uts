@@ -1,0 +1,206 @@
+<template>
+	<scroll-view class="page">
+		<text class="summary" :class="failed == 0 ? 'ok' : 'bad'">{{ summary }}</text>
+		<text class="summary" :class="goldenFailed == 0 ? 'ok' : 'bad'">{{ goldenSummary }}</text>
+		<text v-for="(line, index) in lines" :key="index" class="line">{{ line }}</text>
+	</scroll-view>
+</template>
+
+<script setup lang="uts">
+	import { parseDxf } from '@/utils/dxf-json/index.uts'
+	import { runGolden } from './golden.uts'
+
+	// Self test for the dxf-json UTS port: parses an embedded DXF and checks
+	// the values (also checks number/string equality semantics on each platform).
+	const SAMPLE_LINES : string[] = [
+		'999', 'dxf-json uts self test',
+		'0', 'SECTION',
+		'2', 'HEADER',
+		'9', '$ACADVER', '1', 'AC1027',
+		'9', '$INSBASE', '10', '1.5', '20', '-2', '30', '0',
+		'9', '$LTSCALE', '40', '2.5',
+		'9', '$ORTHOMODE', '70', '1',
+		'0', 'ENDSEC',
+		'0', 'SECTION',
+		'2', 'ENTITIES',
+		'0', 'LINE',
+		'5', '1A',
+		'102', '{ACAD_REACTORS', '330', '1F', '102', '}',
+		'330', '1F',
+		'100', 'AcDbEntity',
+		'8', 'Walls',
+		'62', '3',
+		'60', '1',
+		'310', 'ABCD', '310', 'EF01',
+		'100', 'AcDbLine',
+		'10', '0', '20', '0', '30', '0',
+		'11', '100.25', '21', '50', '31', '0',
+		'1001', 'MYAPP', '1000', 'hello', '1002', '{', '1070', '7', '1002', '}', '1010', '1', '1020', '2', '1030', '3',
+		'0', 'CIRCLE',
+		'5', '2B',
+		'8', '0',
+		'0', 'LINE',
+		'8', '0',
+		'10', '1', '20', '2',
+		'11', '3', '21', '4',
+		'39', '5',
+		'0', 'ENDSEC',
+		'0', 'EOF',
+	]
+
+	const lines = ref<string[]>([])
+	const summary = ref('')
+	const failed = ref(0)
+
+	function check(name : string, ok : boolean, actual : any | null) {
+		lines.value.push(`${ok ? 'PASS' : 'FAIL'}  ${name}  (${JSON.stringify(actual)})`)
+		if (!ok) failed.value += 1
+	}
+
+	function obj(o : UTSJSONObject, key : string) : UTSJSONObject {
+		return o.get(key) as UTSJSONObject
+	}
+
+	function num(o : UTSJSONObject, key : string) : number {
+		return o.get(key) as number
+	}
+
+	function run() {
+		const start = Date.now()
+		const dxf = parseDxf(SAMPLE_LINES.join('\n'))
+		const elapsed = Date.now() - start
+
+		const header = obj(dxf, 'header')
+		check('header $ACADVER', header.get('$ACADVER') == 'AC1027', header.get('$ACADVER'))
+		const insbase = obj(header, '$INSBASE')
+		check('header $INSBASE.x == 1.5', num(insbase, 'x') == 1.5, insbase)
+		check('header $INSBASE.y == -2', num(insbase, 'y') == -2, insbase)
+		check('header $LTSCALE == 2.5', num(header, '$LTSCALE') == 2.5, header.get('$LTSCALE'))
+		check('header $ORTHOMODE == 1', num(header, '$ORTHOMODE') == 1, header.get('$ORTHOMODE'))
+
+		const entities = dxf.get('entities') as UTSJSONObject[]
+		check('3 entities (LINE, CIRCLE, LINE)', entities.length == 3, entities.length)
+		check('CIRCLE parsed', entities[1].get('type') == 'CIRCLE' && entities[1].get('handle') == '2B', entities[1].get('type'))
+
+		const line = entities[0]
+		check('type LINE', line.get('type') == 'LINE', line.get('type'))
+		check('handle 1A', line.get('handle') == '1A', line.get('handle'))
+		check('layer Walls', line.get('layer') == 'Walls', line.get('layer'))
+		check('colorIndex == 3', num(line, 'colorIndex') == 3, line.get('colorIndex'))
+		check('isInvisible true', line.get('isInvisible') == true, line.get('isInvisible'))
+		check('proxyEntity joined', line.get('proxyEntity') == 'ABCDEF01', line.get('proxyEntity'))
+		check('ownerBlockRecordSoftId 1F', line.get('ownerBlockRecordSoftId') == '1F', line.get('ownerBlockRecordSoftId'))
+		check('subclassMarker AcDbLine', line.get('subclassMarker') == 'AcDbLine', line.get('subclassMarker'))
+		const startPoint = obj(line, 'startPoint')
+		const endPoint = obj(line, 'endPoint')
+		check('startPoint.x == 0', num(startPoint, 'x') == 0, startPoint)
+		check('endPoint.x == 100.25', num(endPoint, 'x') == 100.25, endPoint)
+		check('endPoint.y == 50', num(endPoint, 'y') == 50, endPoint)
+		check('default thickness == 0', num(line, 'thickness') == 0, line.get('thickness'))
+		check('default extrusionDirection.z == 1', num(obj(line, 'extrusionDirection'), 'z') == 1, line.get('extrusionDirection'))
+
+		const reactors = obj(line, 'extensions').get('ACAD_REACTORS') as UTSJSONObject[]
+		check('extensions.ACAD_REACTORS[0].value 1F', reactors.length == 1 && reactors[0].get('value') == '1F', reactors)
+
+		const xdata = line.get('xdata') as UTSJSONObject[]
+		const xvalue = xdata[0].get('value') as any[]
+		check('xdata appName MYAPP', xdata[0].get('appName') == 'MYAPP', xdata[0].get('appName'))
+		check('xdata 3 items (string, list, point)', xvalue.length == 3, xvalue)
+		check('xdata[0] == hello', xvalue[0] == 'hello', xvalue[0])
+		check('xdata nested list [7]', (xvalue[1] as any[]).length == 1 && ((xvalue[1] as any[])[0] as number) == 7, xvalue[1])
+		check('xdata point z == 3', num(xvalue[2] as UTSJSONObject, 'z') == 3, xvalue[2])
+
+		const line2 = entities[2]
+		check('2D point has no z', obj(line2, 'startPoint').get('z') == null, line2.get('startPoint'))
+		check('thickness == 5', num(line2, 'thickness') == 5, line2.get('thickness'))
+		check('generated numeric handle', typeof line2.get('handle') == 'number', line2.get('handle'))
+
+		summary.value = `${failed.value == 0 ? 'ALL PASS' : `${failed.value} FAILED`} - ${lines.value.length} checks, parse ${elapsed} ms`
+		console.log(summary.value)
+	}
+
+	// Golden test: compares the port with the original dxf-json results
+	// stored in static/dxf-golden/golden.json (tools/make-golden.mjs).
+	const goldenSummary = ref('golden: loading...')
+	const goldenFailed = ref(0)
+
+	function onGoldenText(text : string | null) {
+		if (text == null) {
+			goldenFailed.value = 1
+			goldenSummary.value = 'golden: cannot read static/dxf-golden/golden.json'
+			return
+		}
+		const report = runGolden(text)
+		goldenFailed.value = report.failed
+		goldenSummary.value = `golden: ${report.failed == 0 ? 'ALL PASS' : `${report.failed} FAILED`} - ${report.passed + report.failed} files, ${report.ms} ms`
+		console.log(goldenSummary.value)
+		for (let i = 0; i < report.lines.length && i < 60; i++) {
+			lines.value.push(report.lines[i])
+			console.log(report.lines[i])
+		}
+	}
+
+	function loadGolden() {
+		// #ifdef WEB
+		uni.request({
+			url: '/static/dxf-golden/golden.json',
+			dataType: 'text',
+			success: (res) => {
+				onGoldenText(res.data as string)
+			},
+			fail: (err) => {
+				onGoldenText(null)
+			},
+		})
+		// #endif
+		// #ifndef WEB
+		uni.getFileSystemManager().readFile({
+			filePath: '/static/dxf-golden/golden.json',
+			encoding: 'utf-8',
+			success: (res) => {
+				onGoldenText(res.data as string)
+			},
+			fail: (err) => {
+				onGoldenText(null)
+			},
+		})
+		// #endif
+	}
+
+	onReady(() => {
+		try {
+			run()
+		} catch (e) {
+			failed.value += 1
+			summary.value = `EXCEPTION: ${e}`
+			console.error(e)
+		}
+		loadGolden()
+	})
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		padding: 12px;
+	}
+
+	.summary {
+		font-size: 18px;
+		font-weight: bold;
+		margin-bottom: 12px;
+	}
+
+	.ok {
+		color: #1a7f37;
+	}
+
+	.bad {
+		color: #cf222e;
+	}
+
+	.line {
+		font-size: 13px;
+		margin-bottom: 4px;
+	}
+</style>

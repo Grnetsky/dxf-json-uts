@@ -1,0 +1,143 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { isMatched } from '../../shared/isMatched.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity, PointParser, ToBoolean, Trim } from '../../shared/parserGenerator.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
+
+/**
+ * MESH: { subclassMarker, version, isBlendCreased, blendCrease,
+ * subdivisionLevel, verticesCount, vertices, totalFaceIndices, faceIndices,
+ * edgeCount, edgeIndices, edgeCreaseCount, edgeCreaseWeights,
+ * overridenSubEntityCount } plus the common entity fields.
+ */
+
+/** `j < count` with the JavaScript conversion of `count` (NaN compares false). */
+function toCount(value: any | null): number {
+	if (value == null) return NaN
+	if (typeof value == 'number') return value as number
+	return parseFloat(`${value}`)
+}
+
+const MeshEntityParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [90],
+		name: 'overridenSubEntityCount',
+		parser: Identity,
+	},
+	{
+		code: [140],
+		name: 'edgeCreaseWeights',
+		parser: Identity,
+		isMultiple: true,
+	},
+	{
+		code: [95],
+		name: 'edgeCreaseCount',
+		parser: Identity,
+	},
+	{
+		code: [94],
+		parser: (start: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			// it assumes 90 followed by 94 directly
+			let curr = start
+			entity.set('edgeCount', curr.value)
+			const edges: Array<any> = []
+			entity.set('edgeIndices', edges)
+
+			const edgeCount = toCount(curr.value)
+			for (let i = 0; i < edgeCount; ++i) {
+				const edgeIndices: Array<any> = []
+
+				curr = scanner.next()
+				edgeIndices.push(curr.value)
+				curr = scanner.next()
+				edgeIndices.push(curr.value)
+
+				edges.push(edgeIndices)
+			}
+			return null
+		},
+	},
+	{
+		code: [93],
+		parser: (start: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			// it assumes 90 followed by 93 directly
+			let curr = start
+			entity.set('totalFaceIndices', curr.value)
+			const faces: Array<any> = []
+			entity.set('faceIndices', faces)
+
+			// read flattened indices safely then split
+			const rawIndices: Array<any> = []
+
+			const total = toCount(curr.value)
+			for (let i = 0; i < total && !isMatched(curr, 0, null); ++i) {
+				curr = scanner.next()
+				rawIndices.push(curr.value)
+			}
+
+			let pointer = 0
+			while (pointer < rawIndices.length) {
+				const verticesInCurrentFace = toCount(rawIndices[pointer])
+				pointer++
+				// a face may claim more indices than were read; JavaScript reads
+				// `undefined` there, which JSON writes as null
+				const faceIndices: Array<any | null> = []
+
+				for (let j = 0; j < verticesInCurrentFace; ++j) {
+					faceIndices.push(pointer < rawIndices.length ? rawIndices[pointer] : null)
+					pointer++
+				}
+				faces.push(faceIndices)
+			}
+			return null
+		},
+	},
+	{
+		code: [10],
+		name: 'vertices',
+		parser: PointParser,
+		isMultiple: true,
+	},
+	{
+		code: [92],
+		name: 'verticesCount',
+		parser: Identity,
+	},
+	{
+		code: [91],
+		name: 'subdivisionLevel',
+		parser: Identity,
+	},
+	{
+		code: [40],
+		name: 'blendCrease',
+		parser: Identity,
+	},
+	{
+		code: [72],
+		name: 'isBlendCreased',
+		parser: ToBoolean,
+	},
+	{
+		code: [71],
+		name: 'version',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Trim,
+		// since there is 92 code in common, context must be pushed
+		pushContext: true,
+	},
+] as DXFParserSnippet[]).concat(CommonEntitySnippets)
+
+const meshParser: DXFParser = createRecordParser(MeshEntityParserSnippets)
+
+export const MeshEntityName = 'MESH'
+
+export const parseMeshEntity: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	meshParser(curr, scanner, entity)
+	return entity
+}

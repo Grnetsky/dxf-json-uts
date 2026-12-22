@@ -1,0 +1,14 @@
+import { DXFParserSnippet, Identity } from '../../shared/parserGenerator.uts'
+import { CommonObjectSnippets } from '../shared.uts'
+
+/**
+ * RASTERVARIABLES object (AcDbRasterVariables):
+ * { subclassMarker, classVersion, displayImageFrame, imageDisplayQuality, units }.
+ */
+export const RasterVariablesSnippets: DXFParserSnippet[] = ([
+	{ code: [72], name: 'units', parser: Identity },
+	{ code: [71], name: 'imageDisplayQuality', parser: Identity },
+	{ code: [70], name: 'displayImageFrame', parser: Identity },
+	{ code: [90], name: 'classVersion', parser: Identity },
+	{ code: [100], name: 'subclassMarker', parser: Identity },
+] as DXFParserSnippet[]).concat(CommonObjectSnippets)

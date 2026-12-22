@@ -1,0 +1,59 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createParser, DXFParserSnippet, Identity, SnippetParser } from '../../shared/parserGenerator.uts'
+
+/**
+ * Reads `{ x, y }` from a group and an optional following group with the
+ * next code (y defaults to 1).
+ */
+const pseudoPointParser: SnippetParser = (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+	const nextCode = curr.code + 1
+	const offset = new UTSJSONObject()
+	offset.set('x', curr.value)
+	offset.set('y', 1)
+	const next = scanner.next()
+	if (next.code == nextCode) {
+		offset.set('y', next.value)
+	} else {
+		scanner.rewind()
+	}
+	return offset
+}
+
+const PatternDataSnippets: DXFParserSnippet[] = [
+	{
+		code: [49],
+		name: 'dashLengths',
+		parser: Identity,
+		isMultiple: true,
+	},
+	{
+		code: [79],
+		name: 'numberOfDashLengths',
+		parser: Identity,
+	},
+	{
+		code: [45],
+		name: 'offset',
+		parser: pseudoPointParser,
+	},
+	{
+		code: [43],
+		name: 'base',
+		parser: pseudoPointParser,
+	},
+	{
+		code: [53],
+		name: 'angle',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]
+
+/**
+ * Parses one pattern definition line starting at its group 53:
+ * { angle, base: { x, y }, offset: { x, y }, numberOfDashLengths, dashLengths }
+ */
+export const parsePatternData: SnippetParser = (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+	const patternData = new UTSJSONObject()
+	createParser(PatternDataSnippets)(curr, scanner, patternData)
+	return patternData
+}

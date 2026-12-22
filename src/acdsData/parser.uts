@@ -1,0 +1,91 @@
+import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
+import { isMatched } from '../shared/isMatched.uts'
+import { groupToJSON } from '../shared/json.uts'
+
+/**
+ * Reads the ACDSDATA section (R2013+) as raw groups:
+ * `{ groups, schemas: [{ groups, schemaIndex?, name? }], records: [{ groups, schemaIndex?, entityHandle? }] }`.
+ * `curr` is the first group after `2 ACDSDATA`; reading stops at
+ * `0 ENDSEC` (or `0 EOF`). Binary 310 data is only joined into one hex
+ * string per run.
+ */
+export function parseAcdsData(start: ScannerGroup, scanner: DxfArrayScanner): UTSJSONObject {
+	const sectionGroups: Array<any> = []
+	const schemas: Array<any> = []
+	const records: Array<any> = []
+	const result = new UTSJSONObject()
+	result.set('groups', sectionGroups)
+	result.set('schemas', schemas)
+	result.set('records', records)
+
+	let groups: Array<any> = sectionGroups
+	let schema: UTSJSONObject | null = null
+	let record: UTSJSONObject | null = null
+	let afterIdMarker = false
+	let curr = start
+
+	while (!isMatched(curr, 0, 'EOF') && !isMatched(curr, 0, 'ENDSEC')) {
+		if (curr.code == 0) {
+			schema = null
+			record = null
+			if (curr.value == 'ACDSSCHEMA') {
+				const created = new UTSJSONObject()
+				const createdGroups: Array<any> = []
+				created.set('groups', createdGroups)
+				schemas.push(created)
+				schema = created
+				groups = createdGroups
+			} else if (curr.value == 'ACDSRECORD') {
+				const created = new UTSJSONObject()
+				const createdGroups: Array<any> = []
+				created.set('groups', createdGroups)
+				records.push(created)
+				record = created
+				groups = createdGroups
+			} else {
+				// Unknown record type: keep it with the section groups.
+				groups = sectionGroups
+				groups.push(groupToJSON(curr.code, curr.value))
+			}
+			afterIdMarker = false
+		} else {
+			const target = schema ?? record
+			if (target != null && curr.code == 90 && groups.length == 0) {
+				target.set('schemaIndex', curr.value)
+			}
+			if (schema != null && curr.code == 1 && schema.get('name') == null) {
+				schema.set('name', curr.value)
+			}
+			if (record != null && afterIdMarker && curr.code == 320 && record.get('entityHandle') == null) {
+				record.set('entityHandle', `${curr.value}`)
+			}
+			pushGroup(groups, curr)
+			// `2 AcDbDs::ID` [`280 <type>`] `320 <handle>`
+			if (curr.code == 2) {
+				afterIdMarker = curr.value == 'AcDbDs::ID'
+			} else {
+				afterIdMarker = afterIdMarker && curr.code == 280
+			}
+		}
+		curr = scanner.next()
+	}
+
+	return result
+}
+
+// 310 chunks are joined as written (no case change).
+function pushGroup(groups: Array<any>, curr: ScannerGroup): void {
+	if (curr.code == 310) {
+		const hex = `${curr.value}`
+		if (groups.length > 0) {
+			const last = groups[groups.length - 1] as UTSJSONObject
+			if (last.get('code') == 310) {
+				last.set('value', `${last.get('value')}${hex}`)
+				return
+			}
+		}
+		groups.push(groupToJSON(310, hex))
+	} else {
+		groups.push(groupToJSON(curr.code, curr.value))
+	}
+}

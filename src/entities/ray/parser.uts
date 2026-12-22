@@ -1,0 +1,34 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity, PointParser } from '../../shared/parserGenerator.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
+
+/**
+ * RAY: { position, direction, subclassMarker } plus the common entity fields.
+ */
+const RayEntityParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [11],
+		name: 'direction',
+		parser: PointParser,
+	},
+	{
+		code: [10],
+		name: 'position',
+		parser: PointParser,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonEntitySnippets)
+
+const rayParser: DXFParser = createRecordParser(RayEntityParserSnippets)
+
+export const RayEntityName = 'RAY'
+
+export const parseRay: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	rayParser(curr, scanner, entity)
+	return entity
+}

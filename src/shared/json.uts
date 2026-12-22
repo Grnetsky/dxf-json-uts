@@ -8,7 +8,7 @@
 /** Returns `o[key]` as an object, creating and storing an empty one if absent. */
 export function ensureObject(o: UTSJSONObject, key: string): UTSJSONObject {
 	const v = o.get(key)
-	if (v != null && v instanceof UTSJSONObject) return v as UTSJSONObject
+	if (v != null && v instanceof UTSJSONObject) return v
 	const created = new UTSJSONObject()
 	o.set(key, created)
 	return created
@@ -53,7 +53,7 @@ export function deepCopy(value: any | null): any | null {
 		return out
 	}
 	if (value instanceof UTSJSONObject) {
-		const src = value as UTSJSONObject
+		const src = value
 		const out = new UTSJSONObject()
 		src.toMap().forEach((v: any | null, k: string) => {
 			const copied = deepCopy(v)
@@ -62,4 +62,45 @@ export function deepCopy(value: any | null): any | null {
 		return out
 	}
 	return value
+}
+
+/** Sets `o[key] = value` only when `o[key]` is null/absent (JS `o[key] ??= value`). */
+export function setIfAbsent(o: UTSJSONObject, key: string, value: any): void {
+	if (o.get(key) == null) o.set(key, value)
+}
+
+/**
+ * Copy of `o` without `keys` (UTSJSONObject has no delete).
+ * Keeps the key order of `o`.
+ */
+export function withoutKeys(o: UTSJSONObject, keys: string[]): UTSJSONObject {
+	const out = new UTSJSONObject()
+	o.toMap().forEach((v: any | null, k: string) => {
+		if (keys.indexOf(k) < 0 && v != null) out.set(k, v)
+	})
+	return out
+}
+
+/** Integers in [start, end) (replaces `[...generateIntegers(start, end)]`). */
+export function integerRange(start: number, end: number): number[] {
+	const out: number[] = []
+	for (let n = start; n < end; n++) out.push(n)
+	return out
+}
+
+/** `{ x, y, z }` with missing coordinates as 0 (like ensurePoint3D). */
+export function ensurePoint3D(point: UTSJSONObject): UTSJSONObject {
+	const out = new UTSJSONObject()
+	out.set('x', point.getNumber('x') ?? 0)
+	out.set('y', point.getNumber('y') ?? 0)
+	out.set('z', point.getNumber('z') ?? 0)
+	return out
+}
+
+/** `{ code, value }` object of a group, as stored in results. */
+export function groupToJSON(code: number, value: any): UTSJSONObject {
+	const out = new UTSJSONObject()
+	out.set('code', code)
+	out.set('value', value)
+	return out
 }

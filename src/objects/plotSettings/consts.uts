@@ -1,0 +1,32 @@
+export class PlotPaperUnit {
+	static INCHES: number = 0
+	static MILLIMETERS: number = 1
+	static PIXELS: number = 2
+}
+
+export class PlotType {
+	static LAST_SCREEN_DISPLAY: number = 0
+	static DRAWING_EXTENTS: number = 1
+	static DRAWING_LIMITS: number = 2
+	/** specified in plotViewName */
+	static VIEW_SPECIFIED: number = 3
+	/** specified in plotViewName */
+	static WINDOW_SPECIFIED: number = 4
+	static LAYOUT_INFORMATION: number = 5
+}
+
+export class ShadePlotMode {
+	static AS_DISPLAYED: number = 0
+	static WIREFRAME: number = 1
+	static HIDDEN: number = 2
+	static RENDERED: number = 3
+}
+
+export class ShadePlotResolution {
+	static DRAFT: number = 0
+	static PREVIEW: number = 1
+	static NORMAL: number = 2
+	static PRESENTATION: number = 3
+	static MAXIMUM: number = 4
+	static CUSTOM: number = 5
+}

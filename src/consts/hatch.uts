@@ -1,0 +1,52 @@
+export class HatchSolidFill {
+	static PatternFill: number = 0
+	static SolidFill: number = 1
+}
+
+export class HatchAssociativity {
+	static NonAssociative: number = 0 // For MPolygon LacksSolidFill
+	static Associative: number = 1 // For MPolygon HasSolidFill
+}
+
+export class HatchStyle {
+	static Normal: number = 0 // Odd parity area
+	static Outer: number = 1 // Outermost area
+	static Ignore: number = 2 // Entire area
+}
+
+export class HatchPatternType {
+	static UserDefined: number = 0
+	static Predefined: number = 1
+	static Custom: number = 2 // ?
+}
+
+export class HatchBoundaryAnnotation {
+	static NotAnnotated: number = 0
+	static Annotated: number = 1
+}
+
+export class HatchGradientFlag {
+	static Solid: number = 0
+	static Gradient: number = 1
+}
+
+export class HatchGradientColorFlag {
+	static TwoColor: number = 0
+	static OneColor: number = 1
+}
+
+export class BoundaryPathTypeFlag {
+	static Default: number = 0
+	static External: number = 1
+	static Polyline: number = 2
+	static Derived: number = 4
+	static Textbox: number = 8
+	static Outermost: number = 16
+}
+
+export class BoundaryPathEdgeType {
+	static Line: number = 1
+	static Circular: number = 2
+	static Elliptic: number = 3
+	static Spline: number = 4
+}

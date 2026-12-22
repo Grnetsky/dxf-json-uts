@@ -1,0 +1,24 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity } from '../../shared/parserGenerator.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
+
+/**
+ * SEQEND: { subclassMarker } plus the common entity fields.
+ */
+const SeqendEntityParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonEntitySnippets)
+
+const seqendParser: DXFParser = createRecordParser(SeqendEntityParserSnippets)
+
+export const SeqendEntityName = 'SEQEND'
+
+export const parseSeqendEntity: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	seqendParser(curr, scanner, entity)
+	return entity
+}

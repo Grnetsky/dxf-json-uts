@@ -1,0 +1,18 @@
+/** Proxy capability flags of a DXF class (group 90). */
+export class ProxyCapabilityFlag {
+	static NotAllowed: number = 0x0
+	static AllowErase: number = 0x1
+	static AllowTransform: number = 0x2
+	static AllowChangeColor: number = 0x4
+	static AllowChangeLayer: number = 0x8
+	static AllowChangeLinetype: number = 0x10
+	static AllowChangeLinetypeScale: number = 0x20
+	static AllowChangeVisibility: number = 0x40
+	static AllowClone: number = 0x80
+	static AllowChangeLineweight: number = 0x100
+	static AllowChangePlotStyleName: number = 0x200
+	static AllowAllExceptClone: number = 0x37f
+	static AllowAll: number = 0x3ff
+	static DisableProxyWarning: number = 0x400
+	static R13FormatProxy: number = 0x8000
+}

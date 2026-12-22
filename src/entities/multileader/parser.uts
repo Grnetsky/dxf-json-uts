@@ -1,0 +1,624 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { deepCopy, ensureArray, ensureObject, ensurePoint3D, setIfAbsent } from '../../shared/json.uts'
+import { parsePoint } from '../../shared/parsePoint.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity, PointParser, SnippetParser, ToBoolean } from '../../shared/parserGenerator.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
+
+/**
+ * MULTILEADER (AcDbMLeader). Entity level: { version, leaderStyleId,
+ * propertyOverrideFlag, leaderLineType, leaderLineColor, leaderLineTypeId,
+ * leaderLineWeight, landingEnabled, doglegEnabled, doglegLength, arrowheadId,
+ * arrowheadSize, contentType, textStyleId, textLeftAttachmentType,
+ * textRightAttachmentType, textAngleType, textAlignmentType,
+ * textFrameEnabled, textColor, blockContentId, blockContentColor,
+ * blockContentScale, blockContentRotation, blockContentConnectionType,
+ * annotativeScaleEnabled, arrowheadOverrides [{ index, handle }],
+ * blockAttributes [{ id, index, width, text }], textDirectionNegative,
+ * textAlignInIPE, textAttachmentPoint, textAttachmentDirection, scaleFactor,
+ * extendLeaderToText, bottomTextAttachmentDirection,
+ * topTextAttachmentDirection, subclassMarker }.
+ *
+ * CONTEXT_DATA (300/301) writes flat fields on the entity (contentBasePosition,
+ * normal, textAnchor, textDirection, contentScale, textHeight, textRotation,
+ * textWidth, textLineSpacingFactor, textBackgroundColor, ..., textContent,
+ * hasMText, hasBlock, planeOrigin, ...) and a copy in `contextData`;
+ * `blockContent` { normal, position, scale, rotation, transformationMatrix,
+ * color, blockContentId }; `leaderSections` [{ leaderLines [{ vertices,
+ * breaks, breakPointIndexes, leaderLineIndex, ... }], breaks,
+ * lastLeaderLinePoint, doglegVector, doglegLength, leaderBranchIndex,
+ * attachmentDirection, ... }].
+ */
+
+function parsePoint3D(scanner: DxfArrayScanner): UTSJSONObject {
+	return ensurePoint3D(parsePoint(scanner))
+}
+
+function ensureBlockContent(entity: UTSJSONObject): UTSJSONObject {
+	return ensureObject(entity, 'blockContent')
+}
+
+function ensureLastArrowheadOverride(entity: UTSJSONObject): UTSJSONObject {
+	const overrides = ensureArray(entity, 'arrowheadOverrides')
+	if (overrides.length == 0) {
+		overrides.push(new UTSJSONObject())
+	}
+	return overrides[overrides.length - 1] as UTSJSONObject
+}
+
+function ensureLastBlockAttribute(entity: UTSJSONObject): UTSJSONObject {
+	const attributes = ensureArray(entity, 'blockAttributes')
+	if (attributes.length == 0) {
+		attributes.push(new UTSJSONObject())
+	}
+	return attributes[attributes.length - 1] as UTSJSONObject
+}
+
+function pushBreak(target: UTSJSONObject, value: UTSJSONObject | null): void {
+	if (value == null) return
+	if (value.get('start') == null && value.get('end') == null) return
+	ensureArray(target, 'breaks').push(value)
+}
+
+/**
+ * Writes a CONTEXT_DATA value. The old flat field on the entity keeps its
+ * previous behaviour (last value, shared names). `contextData` gets the
+ * context's own copy: no name is shared with entity-level fields, and the
+ * first value of a repeated code is kept.
+ */
+function put(entity: UTSJSONObject, name: string, value: any, keepFirst: boolean, contextName: string | null = null): any {
+	if (keepFirst) {
+		setIfAbsent(entity, name, value)
+	} else {
+		entity.set(name, value)
+	}
+	const ctx = ensureObject(entity, 'contextData')
+	// a copy: the same instance stored twice is written as null by
+	// UTS.JSON.stringify (Web), which treats a repeated reference as a cycle
+	const copy = deepCopy(value)
+	if (copy != null) setIfAbsent(ctx, contextName ?? name, copy)
+	return value
+}
+
+function parseLeaderLine(curr: ScannerGroup, scanner: DxfArrayScanner): UTSJSONObject {
+	const leaderLine = new UTSJSONObject()
+	const vertices: Array<any> = []
+	leaderLine.set('vertices', vertices)
+	if (curr.value != 'LEADER_LINE{') return leaderLine
+
+	let currentBreak: UTSJSONObject | null = null
+	while (scanner.hasNext()) {
+		const group = scanner.next()
+		const code = group.code
+		if (code == 305) {
+			pushBreak(leaderLine, currentBreak)
+			break
+		}
+		if (code == 10) {
+			ensureArray(leaderLine, 'vertices').push(parsePoint3D(scanner))
+		} else if (code == 11) {
+			const b = currentBreak ?? new UTSJSONObject()
+			currentBreak = b
+			b.set('start', parsePoint3D(scanner))
+		} else if (code == 12) {
+			const b = currentBreak ?? new UTSJSONObject()
+			b.set('end', parsePoint3D(scanner))
+			pushBreak(leaderLine, b)
+			currentBreak = null
+		} else if (code == 90) {
+			ensureArray(leaderLine, 'breakPointIndexes').push(group.value)
+			const b = currentBreak ?? new UTSJSONObject()
+			currentBreak = b
+			b.set('index', group.value)
+		} else if (code == 91) {
+			leaderLine.set('leaderLineIndex', group.value)
+		} else if (code == 170) {
+			// per-line overrides; names follow the entity-level fields
+			setIfAbsent(leaderLine, 'leaderLineType', group.value)
+		} else if (code == 92) {
+			setIfAbsent(leaderLine, 'leaderLineColor', group.value)
+		} else if (code == 340) {
+			setIfAbsent(leaderLine, 'leaderLineTypeId', group.value)
+		} else if (code == 171) {
+			setIfAbsent(leaderLine, 'leaderLineWeight', group.value)
+		} else if (code == 40) {
+			setIfAbsent(leaderLine, 'arrowheadSize', group.value)
+		} else if (code == 341) {
+			setIfAbsent(leaderLine, 'arrowheadId', group.value)
+		} else if (code == 93) {
+			setIfAbsent(leaderLine, 'propertyOverrideFlag', group.value)
+		}
+	}
+	return leaderLine
+}
+
+function parseLeaderSection(curr: ScannerGroup, scanner: DxfArrayScanner): UTSJSONObject {
+	const section = new UTSJSONObject()
+	const leaderLines: Array<any> = []
+	section.set('leaderLines', leaderLines)
+	if (curr.value != 'LEADER{') return section
+
+	let currentBreak: UTSJSONObject | null = null
+	while (scanner.hasNext()) {
+		const group = scanner.next()
+		const code = group.code
+		if (code == 303) {
+			pushBreak(section, currentBreak)
+			break
+		}
+		if (code == 290) {
+			section.set('lastLeaderLinePointSet', group.value)
+		} else if (code == 291) {
+			section.set('doglegVectorSet', group.value)
+		} else if (code == 10) {
+			section.set('lastLeaderLinePoint', parsePoint3D(scanner))
+		} else if (code == 11) {
+			section.set('doglegVector', parsePoint3D(scanner))
+		} else if (code == 12) {
+			const b = currentBreak ?? new UTSJSONObject()
+			currentBreak = b
+			b.set('start', parsePoint3D(scanner))
+		} else if (code == 13) {
+			const b = currentBreak ?? new UTSJSONObject()
+			b.set('end', parsePoint3D(scanner))
+			pushBreak(section, b)
+			currentBreak = null
+		} else if (code == 90) {
+			section.set('leaderBranchIndex', group.value)
+		} else if (code == 40) {
+			section.set('doglegLength', group.value)
+		} else if (code == 271) {
+			// attachment direction of this leader (0 = horizontal, 1 = vertical)
+			setIfAbsent(section, 'attachmentDirection', group.value)
+		} else if (code == 304) {
+			if (group.value == 'LEADER_LINE{') {
+				ensureArray(section, 'leaderLines').push(parseLeaderLine(group, scanner))
+			}
+		}
+	}
+	return section
+}
+
+/**
+ * Parses AcDbMLeader context data. The native MULTILEADER payload wraps most
+ * visible geometry and text information in a 300/301 block.
+ */
+const parseContextData: SnippetParser = (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+	if (curr.value != 'CONTEXT_DATA{') return null
+
+	while (scanner.hasNext()) {
+		const group = scanner.next()
+		const code = group.code
+		if (code == 301) break
+
+		if (code == 10) {
+			put(entity, 'contentBasePosition', parsePoint3D(scanner), false)
+		} else if (code == 11) {
+			put(entity, 'normal', parsePoint3D(scanner), false)
+		} else if (code == 12) {
+			put(entity, 'textAnchor', parsePoint3D(scanner), false)
+		} else if (code == 13) {
+			put(entity, 'textDirection', parsePoint3D(scanner), false)
+		} else if (code == 14) {
+			ensureBlockContent(entity).set('normal', parsePoint3D(scanner))
+		} else if (code == 15) {
+			ensureBlockContent(entity).set('position', parsePoint3D(scanner))
+		} else if (code == 16) {
+			ensureBlockContent(entity).set('scale', parsePoint3D(scanner))
+		} else if (code == 40) {
+			put(entity, 'contentScale', group.value, false)
+		} else if (code == 41) {
+			put(entity, 'textHeight', group.value, false)
+		} else if (code == 42) {
+			put(entity, 'textRotation', group.value, false)
+		} else if (code == 43) {
+			put(entity, 'textWidth', group.value, false)
+		} else if (code == 44) {
+			put(entity, 'textHeight', group.value, false, 'textDefinedHeight')
+		} else if (code == 45) {
+			put(entity, 'textLineSpacingFactor', group.value, false)
+		} else if (code == 46) {
+			ensureBlockContent(entity).set('rotation', group.value)
+		} else if (code == 47) {
+			ensureArray(ensureBlockContent(entity), 'transformationMatrix').push(group.value)
+		} else if (code == 90) {
+			put(entity, 'textColor', group.value, false)
+		} else if (code == 91) {
+			put(entity, 'textBackgroundColor', group.value, false)
+		} else if (code == 92) {
+			put(entity, 'textBackgroundTransparency', group.value, false)
+		} else if (code == 93) {
+			ensureBlockContent(entity).set('color', group.value)
+		} else if (code == 110) {
+			put(entity, 'planeOrigin', parsePoint3D(scanner), false)
+		} else if (code == 111) {
+			put(entity, 'planeXAxisDirection', parsePoint3D(scanner), false)
+		} else if (code == 112) {
+			put(entity, 'planeYAxisDirection', parsePoint3D(scanner), false)
+		} else if (code == 140) {
+			put(entity, 'arrowheadSize', group.value, false)
+		} else if (code == 141) {
+			put(entity, 'textBackgroundScaleFactor', group.value, false)
+		} else if (code == 142) {
+			put(entity, 'textColumnWidth', group.value, false)
+		} else if (code == 143) {
+			put(entity, 'textColumnGutterWidth', group.value, false)
+		} else if (code == 144) {
+			put(entity, 'textColumnHeight', group.value, false)
+		} else if (code == 145) {
+			put(entity, 'landingGap', group.value, false)
+		} else if (code == 170) {
+			put(entity, 'textLineSpacingStyle', group.value, false)
+		} else if (code == 171) {
+			put(entity, 'textAttachment', group.value, false)
+		} else if (code == 172) {
+			put(entity, 'textFlowDirection', group.value, false)
+		} else if (code == 173) {
+			put(entity, 'textColumnType', group.value, false)
+		} else if (code == 174) {
+			// text attachment of the context (same meaning as the entity-level
+			// 173/95/174/175 and 271/272/273, but for this context; `context`
+			// prefix keeps them apart from the entity-level fields)
+			put(entity, 'contextTextLeftAttachment', group.value, true)
+		} else if (code == 175) {
+			put(entity, 'contextTextRightAttachment', group.value, true)
+		} else if (code == 176) {
+			put(entity, 'contextTextAlignmentType', group.value, true)
+		} else if (code == 177) {
+			put(entity, 'contextTextAttachmentType', group.value, true)
+		} else if (code == 272) {
+			put(entity, 'contextTextBottomAttachment', group.value, true)
+		} else if (code == 273) {
+			put(entity, 'contextTextTopAttachment', group.value, true)
+		} else if (code == 290) {
+			put(entity, 'hasMText', group.value, false)
+		} else if (code == 291) {
+			put(entity, 'textBackgroundColorOn', group.value, false)
+		} else if (code == 292) {
+			put(entity, 'textFillOn', group.value, false)
+		} else if (code == 293) {
+			put(entity, 'textUseAutoHeight', group.value, false)
+		} else if (code == 294) {
+			put(entity, 'textColumnFlowReversed', group.value, false)
+		} else if (code == 295) {
+			put(entity, 'textUseWordBreak', group.value, false)
+		} else if (code == 296) {
+			put(entity, 'hasBlock', group.value, false)
+		} else if (code == 297) {
+			put(entity, 'planeNormalReversed', group.value, false)
+		} else if (code == 302) {
+			if (group.value == 'LEADER{') {
+				const sections = ensureArray(entity, 'leaderSections')
+				ensureObject(entity, 'contextData').set('leaderSections', sections)
+				sections.push(parseLeaderSection(group, scanner))
+			}
+		} else if (code == 304) {
+			if (group.value != 'LEADER_LINE{') {
+				put(entity, 'textContent', group.value, false)
+				put(entity, 'contentType', 2, true)
+			}
+		} else if (code == 340) {
+			put(entity, 'textStyleId', group.value, false)
+		} else if (code == 341) {
+			put(entity, 'blockContentId', group.value, false)
+			ensureBlockContent(entity).set('blockContentId', group.value)
+		}
+	}
+	const blockContent = entity.get('blockContent')
+	if (blockContent != null) {
+		ensureObject(entity, 'contextData').set('blockContent', blockContent)
+	}
+	return null
+}
+
+const parseBlockContentId: SnippetParser = (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+	entity.set('blockContentId', curr.value)
+	ensureBlockContent(entity).set('blockContentId', curr.value)
+	return null
+}
+
+const parseArrowheadOverrideIndex: SnippetParser = (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+	const item = new UTSJSONObject()
+	item.set('index', curr.value)
+	ensureArray(entity, 'arrowheadOverrides').push(item)
+	return null
+}
+
+const parseArrowheadOverrideHandle: SnippetParser = (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+	ensureLastArrowheadOverride(entity).set('handle', curr.value)
+	return null
+}
+
+const parseBlockAttributeId: SnippetParser = (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+	const item = new UTSJSONObject()
+	item.set('id', curr.value)
+	ensureArray(entity, 'blockAttributes').push(item)
+	return null
+}
+
+const parseBlockAttributeIndex: SnippetParser = (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+	ensureLastBlockAttribute(entity).set('index', curr.value)
+	return null
+}
+
+const parseBlockAttributeWidth: SnippetParser = (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+	ensureLastBlockAttribute(entity).set('width', curr.value)
+	return null
+}
+
+const parseBlockAttributeText: SnippetParser = (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+	ensureLastBlockAttribute(entity).set('text', curr.value)
+	return null
+}
+
+/**
+ * The entity whose entity-level 92 (text color) was already read. Replaces
+ * the WeakSet of the TypeScript version: records are parsed one after
+ * another, so remembering the last one is enough.
+ */
+let textColorReadEntity: UTSJSONObject | null = null
+
+function isTextColorRead(entity: UTSJSONObject): boolean {
+	const read = textColorReadEntity
+	return read != null && read === entity
+}
+
+const MultiLeaderEntityParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [300],
+		parser: parseContextData,
+	},
+	{
+		code: [270],
+		name: 'version',
+		parser: Identity,
+	},
+	{
+		code: [340],
+		name: 'leaderStyleId',
+		parser: Identity,
+	},
+	{
+		code: [90],
+		name: 'propertyOverrideFlag',
+		parser: Identity,
+	},
+	{
+		code: [170],
+		name: 'leaderLineType',
+		parser: Identity,
+	},
+	{
+		code: [91],
+		name: 'leaderLineColor',
+		parser: Identity,
+	},
+	{
+		code: [341],
+		name: 'leaderLineTypeId',
+		parser: Identity,
+	},
+	{
+		code: [171],
+		name: 'leaderLineWeight',
+		parser: Identity,
+	},
+	{
+		code: [290],
+		name: 'landingEnabled',
+		parser: ToBoolean,
+	},
+	{
+		code: [291],
+		name: 'doglegEnabled',
+		parser: ToBoolean,
+	},
+	{
+		code: [40, 41],
+		name: 'doglegLength',
+		parser: Identity,
+	},
+	{
+		code: [342],
+		name: 'arrowheadId',
+		parser: Identity,
+	},
+	{
+		code: [42],
+		name: 'arrowheadSize',
+		parser: Identity,
+	},
+	{
+		code: [172],
+		name: 'contentType',
+		parser: Identity,
+	},
+	{
+		code: [343],
+		name: 'textStyleId',
+		parser: Identity,
+	},
+	{
+		code: [173],
+		name: 'textLeftAttachmentType',
+		parser: Identity,
+	},
+	{
+		code: [95],
+		name: 'textRightAttachmentType',
+		parser: Identity,
+	},
+	{
+		code: [174],
+		name: 'textAngleType',
+		parser: Identity,
+	},
+	{
+		code: [175],
+		name: 'textAlignmentType',
+		parser: Identity,
+	},
+	{
+		code: [292],
+		name: 'textFrameEnabled',
+		parser: ToBoolean,
+	},
+	{
+		code: [344],
+		parser: parseBlockContentId,
+	},
+	{
+		code: [93],
+		name: 'blockContentColor',
+		parser: Identity,
+	},
+	{
+		code: [10],
+		name: 'blockContentScale',
+		parser: PointParser,
+	},
+	{
+		code: [43],
+		name: 'blockContentRotation',
+		parser: Identity,
+	},
+	{
+		code: [176],
+		name: 'blockContentConnectionType',
+		parser: Identity,
+	},
+	{
+		code: [293],
+		name: 'annotativeScaleEnabled',
+		parser: ToBoolean,
+	},
+	{
+		code: [94],
+		parser: parseArrowheadOverrideIndex,
+		isMultiple: true,
+	},
+	{
+		code: [345],
+		parser: parseArrowheadOverrideHandle,
+		isMultiple: true,
+	},
+	{
+		code: [330],
+		parser: parseBlockAttributeId,
+		isMultiple: true,
+	},
+	{
+		code: [177],
+		parser: parseBlockAttributeIndex,
+		isMultiple: true,
+	},
+	{
+		code: [44],
+		parser: parseBlockAttributeWidth,
+		isMultiple: true,
+	},
+	{
+		code: [302],
+		parser: parseBlockAttributeText,
+		isMultiple: true,
+	},
+	{
+		code: [294],
+		name: 'textDirectionNegative',
+		parser: ToBoolean,
+	},
+	{
+		code: [178],
+		name: 'textAlignInIPE',
+		parser: Identity,
+	},
+	{
+		code: [179],
+		name: 'textAttachmentPoint',
+		parser: Identity,
+	},
+	{
+		code: [271],
+		name: 'textAttachmentDirection',
+		parser: Identity,
+	},
+	{
+		// 45: overall scale of the multileader (entity level)
+		code: [45],
+		name: 'scaleFactor',
+		parser: Identity,
+	},
+	{
+		// 295: extend leader to text
+		code: [295],
+		name: 'extendLeaderToText',
+		parser: Identity,
+	},
+	{
+		code: [272],
+		name: 'bottomTextAttachmentDirection',
+		parser: Identity,
+	},
+	{
+		code: [273],
+		name: 'topTextAttachmentDirection',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[])
+	.concat(CommonEntitySnippets)
+	.concat([
+		{
+			// 92 means two things: proxy graphics byte count in AcDbEntity and text
+			// color in AcDbMLeader. Listed last so it is used before the common 92.
+			code: [92],
+			isMultiple: true,
+			parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+				if (entity.get('subclassMarker') == 'AcDbMLeader') {
+					// entity-level text color; replaces a value that only came from
+					// CONTEXT_DATA (the context value stays in `contextData.textColor`)
+					if (!isTextColorRead(entity)) {
+						entity.set('textColor', curr.value)
+						textColorReadEntity = entity
+					}
+				} else {
+					setIfAbsent(entity, 'proxyByte', curr.value)
+				}
+				return null
+			},
+		},
+	] as DXFParserSnippet[])
+
+const multiLeaderParser: DXFParser = createRecordParser(MultiLeaderEntityParserSnippets)
+
+export const MultiLeaderEntityName = 'MULTILEADER'
+
+/**
+ * Like the TypeScript version, `contextData.leaderSections` / `blockContent`
+ * are the entity's own instances while parsing (later changes show in both).
+ * Once the record is read they are replaced by copies: UTS.JSON.stringify
+ * (Web) writes a repeated instance as null. The content is the same.
+ */
+function unshareContextData(entity: UTSJSONObject): void {
+	const ctx = entity.get('contextData')
+	if (ctx == null || !(ctx instanceof UTSJSONObject)) return
+	const keys = ['leaderSections', 'blockContent']
+	for (let i = 0; i < keys.length; i++) {
+		const own = entity.get(keys[i])
+		const shared = ctx.get(keys[i])
+		if (own != null && shared != null && own === shared) {
+			const copy = deepCopy(own)
+			if (copy != null) ctx.set(keys[i], copy)
+		}
+	}
+}
+
+export const parseMultiLeaderEntity: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	multiLeaderParser(curr, scanner, entity)
+	unshareContextData(entity)
+	return entity
+}

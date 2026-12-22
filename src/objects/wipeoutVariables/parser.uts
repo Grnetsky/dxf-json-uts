@@ -1,0 +1,8 @@
+import { DXFParserSnippet, Identity } from '../../shared/parserGenerator.uts'
+import { CommonObjectSnippets } from '../shared.uts'
+
+/** WIPEOUTVARIABLES object (AcDbWipeoutVariables): { subclassMarker, displayImageFrame }. */
+export const WipeoutVariablesSnippets: DXFParserSnippet[] = ([
+	{ code: [70], name: 'displayImageFrame', parser: Identity },
+	{ code: [100], name: 'subclassMarker', parser: Identity },
+] as DXFParserSnippet[]).concat(CommonObjectSnippets)

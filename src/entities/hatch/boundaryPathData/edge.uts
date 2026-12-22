@@ -1,0 +1,205 @@
+import { DxfArrayScanner, ScannerGroup } from '../../../scanner/DxfArrayScanner.uts'
+import { parsePoint } from '../../../shared/parsePoint.uts'
+import { createParser, DXFParserSnippet, Identity, PointParser, ToBoolean } from '../../../shared/parserGenerator.uts'
+import { CommonBoundaryPathDataSnippets } from './shared.uts'
+
+// BoundaryPathEdgeType of consts/hatch (not ported as a module yet)
+const EDGE_TYPE_LINE = 1
+const EDGE_TYPE_CIRCULAR = 2
+const EDGE_TYPE_ELLIPTIC = 3
+const EDGE_TYPE_SPLINE = 4
+
+/** Line edge: { start, end } */
+export const LineEdgeSnippets: DXFParserSnippet[] = [
+	{
+		code: [11],
+		name: 'end',
+		parser: PointParser,
+	},
+	{
+		code: [10],
+		name: 'start',
+		parser: PointParser,
+	},
+] as DXFParserSnippet[]
+
+/** Circular arc edge: { center, radius, startAngle, endAngle, isCCW } */
+export const CircularEdgeSnippets: DXFParserSnippet[] = [
+	{
+		code: [73],
+		name: 'isCCW',
+		parser: ToBoolean,
+	},
+	{
+		code: [51],
+		name: 'endAngle',
+		parser: Identity,
+	},
+	{
+		code: [50],
+		name: 'startAngle',
+		parser: Identity,
+	},
+	{
+		code: [40],
+		name: 'radius',
+		parser: Identity,
+	},
+	{
+		code: [10],
+		name: 'center',
+		parser: PointParser,
+	},
+] as DXFParserSnippet[]
+
+/** Elliptic arc edge: { center, end, lengthOfMinorAxis, startAngle, endAngle, isCCW } */
+export const EllipseEdgeSnippets: DXFParserSnippet[] = [
+	{
+		code: [73],
+		name: 'isCCW',
+		parser: ToBoolean,
+	},
+	{
+		code: [51],
+		name: 'endAngle',
+		parser: Identity,
+	},
+	{
+		code: [50],
+		name: 'startAngle',
+		parser: Identity,
+	},
+	{
+		code: [40],
+		name: 'lengthOfMinorAxis',
+		parser: Identity,
+	},
+	{
+		code: [11],
+		name: 'end',
+		parser: PointParser,
+	},
+	{
+		code: [10],
+		name: 'center',
+		parser: PointParser,
+	},
+] as DXFParserSnippet[]
+
+/**
+ * Spline edge: { degree, splineFlag, isPeriodic, numberOfKnots,
+ * numberOfControlPoints, knots, controlPoints: { x, y, weight }[],
+ * numberOfFitData, fitDatum, startTangent, endTangent }
+ */
+export const SplineEdgeSnippets: DXFParserSnippet[] = [
+	{
+		code: [13],
+		name: 'endTangent',
+		parser: PointParser,
+	},
+	{
+		code: [12],
+		name: 'startTangent',
+		parser: PointParser,
+	},
+	{
+		code: [11],
+		name: 'fitDatum',
+		isMultiple: true,
+		parser: PointParser,
+	},
+	{
+		code: [97],
+		name: 'numberOfFitData',
+		parser: Identity,
+	},
+	{
+		code: [10],
+		name: 'controlPoints',
+		isMultiple: true,
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			const controlPoint = parsePoint(scanner)
+			controlPoint.set('weight', 1)
+			const next = scanner.next()
+
+			if (next.code == 42) {
+				controlPoint.set('weight', next.value)
+			} else {
+				scanner.rewind()
+			}
+
+			return controlPoint
+		},
+	},
+	{
+		code: [40],
+		name: 'knots',
+		isMultiple: true,
+		parser: Identity,
+	},
+	{
+		code: [96],
+		name: 'numberOfControlPoints',
+		parser: Identity,
+	},
+	{
+		code: [95],
+		name: 'numberOfKnots',
+		parser: Identity,
+	},
+	{
+		code: [74],
+		name: 'isPeriodic',
+		parser: ToBoolean,
+	},
+	{
+		code: [73],
+		name: 'splineFlag',
+		parser: Identity,
+	},
+	{
+		code: [94],
+		name: 'degree',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]
+
+/** Replaces the `EdgeSnippetMap` object of the TypeScript version. */
+function getEdgeSnippets(edgeType: any): DXFParserSnippet[] | null {
+	if (edgeType == EDGE_TYPE_LINE) return LineEdgeSnippets
+	if (edgeType == EDGE_TYPE_CIRCULAR) return CircularEdgeSnippets
+	if (edgeType == EDGE_TYPE_ELLIPTIC) return EllipseEdgeSnippets
+	if (edgeType == EDGE_TYPE_SPLINE) return SplineEdgeSnippets
+	return null
+}
+
+/**
+ * Edge boundary path: { numberOfEdges, edges: { type, ... }[] }
+ * plus the common boundary path fields.
+ */
+export const EdgeBoundaryPathDataSnippets: DXFParserSnippet[] = CommonBoundaryPathDataSnippets.concat([
+	{
+		code: [72],
+		name: 'edges',
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			const edgeType = curr.value
+			const edge = new UTSJSONObject()
+			edge.set('type', edgeType)
+			const snippets = getEdgeSnippets(edgeType)
+
+			if (snippets == null) {
+				throw new Error(`Invalid edge type ${edgeType}`)
+			}
+			const parser = createParser(snippets)
+			const next = scanner.next()
+			parser(next, scanner, edge)
+			return edge
+		},
+		isMultiple: true,
+	},
+	{
+		code: [93],
+		name: 'numberOfEdges',
+		parser: Identity,
+	},
+] as DXFParserSnippet[])

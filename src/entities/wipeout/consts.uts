@@ -1,0 +1,6 @@
+export class ImageDisplayFlag {
+	static ShowImage: number = 1
+	static ShowImageWhenNotAligned: number = 2
+	static UseClippingBoundary: number = 4
+	static Transparency: number = 8
+}

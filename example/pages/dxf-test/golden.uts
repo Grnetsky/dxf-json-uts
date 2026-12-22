@@ -1,0 +1,107 @@
+import { parseDxf, setHandleCounter } from '../../utils/dxf-json/index.uts'
+
+/**
+ * Golden test: every case of static/dxf-golden/golden.json is
+ * `{ name, dxf, expected }`, where `expected` is the result of the original
+ * TypeScript dxf-json (made by tools/make-golden.mjs). The port parses `dxf`
+ * on the device and the JSON-normalized results are compared deeply
+ * (key order is not compared).
+ */
+export class GoldenReport {
+	passed: number = 0
+	failed: number = 0
+	ms: number = 0
+	lines: string[] = []
+}
+
+const MAX_DIFFS_PER_CASE = 3
+
+function kindOf(v: any | null): string {
+	if (v == null) return 'null'
+	if (Array.isArray(v)) return 'array'
+	if (v instanceof UTSJSONObject) return 'object'
+	return typeof v
+}
+
+function show(v: any | null): string {
+	const s = JSON.stringify(v)
+	return s.length > 80 ? s.substring(0, 80) + '...' : s
+}
+
+function diff(a: any | null, b: any | null, path: string, out: string[]): void {
+	if (out.length >= MAX_DIFFS_PER_CASE) return
+	const ka = kindOf(a)
+	const kb = kindOf(b)
+	if (ka != kb) {
+		out.push(`${path}: expected ${show(a)} got ${show(b)}`)
+		return
+	}
+	if (ka == 'null') return
+	if (ka == 'array') {
+		const xa = a as Array<any | null>
+		const xb = b as Array<any | null>
+		if (xa.length != xb.length) {
+			out.push(`${path}.length: expected ${xa.length} got ${xb.length}`)
+			return
+		}
+		for (let i = 0; i < xa.length; i++) diff(xa[i], xb[i], `${path}[${i}]`, out)
+		return
+	}
+	if (ka == 'object') {
+		const oa = a as UTSJSONObject
+		const ob = b as UTSJSONObject
+		const keys: string[] = []
+		oa.toMap().forEach((v: any | null, k: string) => {
+			keys.push(k)
+		})
+		ob.toMap().forEach((v: any | null, k: string) => {
+			if (keys.indexOf(k) < 0) keys.push(k)
+		})
+		for (let i = 0; i < keys.length; i++) {
+			diff(oa.get(keys[i]), ob.get(keys[i]), `${path}.${keys[i]}`, out)
+		}
+		return
+	}
+	if (ka == 'number') {
+		if ((a as number) != (b as number)) out.push(`${path}: expected ${a} got ${b}`)
+		return
+	}
+	if (`${a}` != `${b}`) out.push(`${path}: expected ${show(a)} got ${show(b)}`)
+}
+
+/** Runs every golden case of `goldenJson` and reports the failures. */
+export function runGolden(goldenJson: string): GoldenReport {
+	const report = new GoldenReport()
+	const parsed = JSON.parse(goldenJson)
+	if (parsed == null || !Array.isArray(parsed)) {
+		report.failed += 1
+		report.lines.push('FAIL  golden.json is not an array')
+		return report
+	}
+	const cases = parsed as Array<any>
+	const start = Date.now()
+
+	for (let i = 0; i < cases.length; i++) {
+		const c = cases[i] as UTSJSONObject
+		const name = c.getString('name') ?? `case ${i}`
+		const out: string[] = []
+		try {
+			setHandleCounter(0)
+			const result = parseDxf(c.getString('dxf') ?? '')
+			const actual = JSON.parse(JSON.stringify(result))
+			diff(c.get('expected'), actual, 'dxf', out)
+		} catch (e) {
+			out.push(`exception: ${e}`)
+		}
+		if (out.length == 0) {
+			report.passed += 1
+		} else {
+			report.failed += 1
+			report.lines.push(`FAIL  ${name}`)
+			for (let j = 0; j < out.length; j++) report.lines.push(`      ${out[j]}`)
+		}
+	}
+
+	report.ms = Date.now() - start
+	return report
+}

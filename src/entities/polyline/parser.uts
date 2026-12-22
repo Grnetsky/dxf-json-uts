@@ -1,0 +1,127 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { isMatched } from '../../shared/isMatched.uts'
+import { Abort, createRecordParser, DXFParser, DXFParserSnippet, Identity, PointParser } from '../../shared/parserGenerator.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
+import { parseVertex } from '../vertex/parser.uts'
+
+/**
+ * POLYLINE: { elevation, thickness, flag, startWidth, endWidth,
+ * meshMVertexCount, meshNVertexCount, surfaceMDensity, surfaceNDensity,
+ * smoothType, extrusionDirection, vertices (VERTEX entities that follow),
+ * subclassMarker } plus the common entity fields.
+ */
+function createDefaultPolylineEntity(): UTSJSONObject {
+	const extrusion = new UTSJSONObject()
+	extrusion.set('x', 0)
+	extrusion.set('y', 0)
+	extrusion.set('z', 1)
+	const vertices: Array<any> = []
+	const entity = new UTSJSONObject()
+	entity.set('thickness', 0)
+	entity.set('flag', 0)
+	entity.set('startWidth', 0)
+	entity.set('endWidth', 0)
+	entity.set('meshMVertexCount', 0)
+	entity.set('meshNVertexCount', 0)
+	entity.set('surfaceMDensity', 0)
+	entity.set('surfaceNDensity', 0)
+	entity.set('smoothType', 0)
+	entity.set('extrusionDirection', extrusion)
+	entity.set('vertices', vertices)
+	return entity
+}
+
+const PolylineParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [0],
+		name: 'vertices',
+		isMultiple: true,
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			// the VERTEX entities come right after the POLYLINE definition
+			if (!isMatched(curr, 0, 'VERTEX')) {
+				return Abort
+			}
+			const next = scanner.next()
+			return parseVertex(scanner, next)
+		},
+	},
+	{
+		code: [210],
+		name: 'extrusionDirection',
+		parser: PointParser,
+	},
+	{
+		code: [75],
+		name: 'smoothType',
+		parser: Identity,
+	},
+	{
+		code: [74],
+		name: 'surfaceNDensity',
+		parser: Identity,
+	},
+	{
+		code: [73],
+		name: 'surfaceMDensity',
+		parser: Identity,
+	},
+	{
+		code: [72],
+		name: 'meshNVertexCount',
+		parser: Identity,
+	},
+	{
+		code: [71],
+		name: 'meshMVertexCount',
+		parser: Identity,
+	},
+	{
+		code: [41],
+		name: 'endWidth',
+		parser: Identity,
+	},
+	{
+		code: [40],
+		name: 'startWidth',
+		parser: Identity,
+	},
+	{
+		code: [70],
+		name: 'flag',
+		parser: Identity,
+	},
+	{
+		code: [39],
+		name: 'thickness',
+		parser: Identity,
+	},
+	{
+		code: [30],
+		name: 'elevation',
+		parser: Identity,
+	},
+	{
+		code: [20], // dummy point, always 0
+	},
+	{
+		code: [10], // dummy point, always 0
+	},
+	{
+		code: [66], // obsolete, ignore
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonEntitySnippets)
+
+const polylineParser: DXFParser = createRecordParser(PolylineParserSnippets, createDefaultPolylineEntity())
+
+export const PolylineEntityName = 'POLYLINE'
+
+export const parsePolyline: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	polylineParser(curr, scanner, entity)
+	return entity
+}

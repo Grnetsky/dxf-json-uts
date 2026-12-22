@@ -1,0 +1,22 @@
+import { DXFParserSnippet, Identity } from '../../shared/parserGenerator.uts'
+import { CommonObjectSnippets } from '../shared.uts'
+
+/** LAYER_FILTER: { subclassMarker, filterSubclassMarker, layerNames[] }. */
+export const LayerFilterSnippets: DXFParserSnippet[] = ([
+	{
+		code: [8],
+		name: 'layerNames',
+		parser: Identity,
+		isMultiple: true,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'filterSubclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonObjectSnippets)

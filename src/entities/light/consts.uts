@@ -1,0 +1,11 @@
+export class LightType {
+	static Distant: number = 1
+	static Point: number = 2
+	static Spot: number = 3
+}
+
+export class AttenuationType {
+	static None: number = 0
+	static InverseLinear: number = 1
+	static InverseSquare: number = 2
+}

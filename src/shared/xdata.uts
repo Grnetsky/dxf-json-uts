@@ -1,13 +1,13 @@
 import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
 import { isMatched } from './isMatched.uts'
 import { parsePoint } from './parsePoint.uts'
-import { DXFParserSnippet } from './parserGenerator.uts'
+import { DXFParserSnippet, SnippetParser } from './parserGenerator.uts'
 
 /**
  * Parses one xdata block starting at its `1001 <appName>` group into
  * `{ appName, value }`. `1002 {` / `1002 }` open and close nested lists.
  */
-export function parseXData(start: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null {
+export const parseXData: SnippetParser = (start: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
 	if (!isMatched(start, 1001, null)) {
 		throw new Error('XData must starts with code 1001')
 	}

@@ -1,0 +1,11 @@
+import { ObscuredLineTypes } from './obscuredLineTypes.uts'
+
+/** Default values of some header variables (a constant object in the original). */
+export class DefaultDxfHeaderVariables {
+	static DRAGVS: string = 'NULL'
+	static INTERFERECOLOR: number = 1
+	static INTERFEREOBJVS: string = 'Conceptual'
+	static INTERFEREVPVS: string = '3d Wireframe'
+	static OBSLTYPE: number = ObscuredLineTypes.Off
+	static SHADEDIF: number = 70
+}

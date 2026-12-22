@@ -1,0 +1,77 @@
+import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
+import { isMatched } from '../shared/isMatched.uts'
+
+/**
+ * THUMBNAILIMAGE section: `{ size, data }`. `data` is base64 (default) or
+ * the raw hex string (`format == 'hex'`). The TypeScript `'buffer'` format
+ * is not available.
+ */
+export function parseThumbnailImage(start: ScannerGroup, scanner: DxfArrayScanner, format: string = 'base64'): UTSJSONObject {
+	let hexString = ''
+	let size: number = 0
+	let curr = start
+
+	while (!isMatched(curr, 0, 'EOF')) {
+		if (isMatched(curr, 0, 'ENDSEC')) {
+			break
+		}
+		if (curr.code == 90) {
+			size = curr.value as number
+		} else if (curr.code == 310) {
+			hexString += `${curr.value}`
+		}
+		curr = scanner.next()
+	}
+
+	const result = new UTSJSONObject()
+	result.set('size', size)
+	result.set('data', format == 'hex' ? hexString : bytesToBase64(hexToBytes(hexString)))
+	return result
+}
+
+/**
+ * Hex text to byte values (0-255), like Node `Buffer.from(hex, 'hex')`:
+ * reads pairs of hex digits and stops at the first pair that is not valid hex.
+ */
+export function hexToBytes(hex: string): number[] {
+	const out: number[] = []
+	for (let i = 0; i + 1 < hex.length; i += 2) {
+		const hi = hexDigit(hex.charCodeAt(i)!)
+		const lo = hexDigit(hex.charCodeAt(i + 1)!)
+		if (hi < 0 || lo < 0) break
+		out.push(hi * 16 + lo)
+	}
+	return out
+}
+
+function hexDigit(c: number): number {
+	if (c >= 48 && c <= 57) return c - 48 // 0-9
+	if (c >= 65 && c <= 70) return c - 55 // A-F
+	if (c >= 97 && c <= 102) return c - 87 // a-f
+	return -1
+}
+
+const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+
+function b64(index: number): string {
+	return BASE64.charAt(index)
+}
+
+/** Standard base64 with padding, same output as Node `Buffer#toString('base64')`. */
+export function bytesToBase64(bytes: number[]): string {
+	let out = ''
+	let i = 0
+	for (; i + 2 < bytes.length; i += 3) {
+		const v = bytes[i] * 65536 + bytes[i + 1] * 256 + bytes[i + 2]
+		out += b64(Math.floor(v / 262144)) + b64(Math.floor(v / 4096) % 64) + b64(Math.floor(v / 64) % 64) + b64(v % 64)
+	}
+	const rest = bytes.length - i
+	if (rest == 1) {
+		const v = bytes[i] * 65536
+		out += b64(Math.floor(v / 262144)) + b64(Math.floor(v / 4096) % 64) + '=='
+	} else if (rest == 2) {
+		const v = bytes[i] * 65536 + bytes[i + 1] * 256
+		out += b64(Math.floor(v / 262144)) + b64(Math.floor(v / 4096) % 64) + b64(Math.floor(v / 64) % 64) + '='
+	}
+	return out
+}

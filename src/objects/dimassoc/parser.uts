@@ -1,0 +1,97 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { DXFParserSnippet, Identity, PointParser, ToBoolean } from '../../shared/parserGenerator.uts'
+import { CommonObjectSnippets } from '../shared.uts'
+
+/**
+ * Reads one point reference (starts at group 1, the class name) up to the
+ * first group that is not part of it, which is left for the caller.
+ * { className, objectOsnapType, mainObjectId, mainObjectSubentityType,
+ * mainObjectGsMarker, mainObjectXrefHandle, nearOsnapGeometryParameter,
+ * osnapPoint {x,y,z}, intersectionObjectId, intersectionObjectSubentityType,
+ * intersectionObjectGsMarker, intersectionObjectXrefHandle }
+ */
+const parseDimAssocPointRef = (start: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+	const pointRef = new UTSJSONObject()
+	pointRef.set('className', start.value)
+
+	let done = false
+	while (!done) {
+		const curr = scanner.next()
+		const code = curr.code
+
+		if (code == 72) {
+			pointRef.set('objectOsnapType', curr.value)
+		} else if (code == 331) {
+			pointRef.set('mainObjectId', curr.value)
+		} else if (code == 73) {
+			pointRef.set('mainObjectSubentityType', curr.value)
+		} else if (code == 91) {
+			pointRef.set('mainObjectGsMarker', curr.value)
+		} else if (code == 301) {
+			pointRef.set('mainObjectXrefHandle', curr.value)
+		} else if (code == 40) {
+			pointRef.set('nearOsnapGeometryParameter', curr.value)
+		} else if (code == 10) {
+			const osnapPoint = PointParser(curr, scanner, entity) as UTSJSONObject
+			// a 2D point gets z = 0
+			if (osnapPoint.get('z') == null) osnapPoint.set('z', 0)
+			pointRef.set('osnapPoint', osnapPoint)
+		} else if (code == 332) {
+			pointRef.set('intersectionObjectId', curr.value)
+		} else if (code == 74) {
+			pointRef.set('intersectionObjectSubentityType', curr.value)
+		} else if (code == 92) {
+			pointRef.set('intersectionObjectGsMarker', curr.value)
+		} else if (code == 302) {
+			pointRef.set('intersectionObjectXrefHandle', curr.value)
+		} else {
+			scanner.rewind()
+			done = true
+		}
+	}
+	return pointRef
+}
+
+/**
+ * DIMASSOC: { subclassMarker, dimensionObjectId, associativityFlag,
+ * transSpaceFlag, rotatedDimensionType, pointRefs[], hasLastPointRef }
+ * plus the common object fields.
+ */
+export const DimAssocSnippets: DXFParserSnippet[] = ([
+	{
+		code: [75],
+		name: 'hasLastPointRef',
+		parser: ToBoolean,
+	},
+	{
+		code: [1],
+		name: 'pointRefs',
+		parser: parseDimAssocPointRef,
+		isMultiple: true,
+	},
+	{
+		code: [71],
+		name: 'rotatedDimensionType',
+		parser: Identity,
+	},
+	{
+		code: [70],
+		name: 'transSpaceFlag',
+		parser: ToBoolean,
+	},
+	{
+		code: [90],
+		name: 'associativityFlag',
+		parser: Identity,
+	},
+	{
+		code: [330],
+		name: 'dimensionObjectId',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonObjectSnippets)

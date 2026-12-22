@@ -1,0 +1,84 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity, PointParser } from '../../shared/parserGenerator.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
+
+/**
+ * 3DFACE: { vertices (up to 4 points, by index), invisibleEdges, subclassMarker }
+ * plus the common entity fields.
+ */
+/**
+ * Stores `value` at `entity.vertices[index]`, like the TypeScript
+ * `name: 'vertices.<index>'`: in JS, writing past the end leaves holes
+ * (null in JSON), so the vertex keeps its index when the corner groups are
+ * out of order (e.g. 13 before 10). The shared `assignByPath` appends instead,
+ * so the corners are written here.
+ */
+function setVertexAt(entity: UTSJSONObject, index: number, value: any | null): void {
+	if (value == null) return
+	let list: Array<any | null>
+	const stored = entity.get('vertices')
+	if (stored != null && Array.isArray(stored)) {
+		list = stored as Array<any | null>
+	} else {
+		list = []
+		entity.set('vertices', list)
+	}
+	while (list.length < index) list.push(null)
+	if (index < list.length) {
+		list[index] = value
+	} else {
+		list.push(value)
+	}
+}
+
+const FaceEntityParserSnippets: DXFParserSnippet[] = ([
+	{
+		// Invisible edge flags (bit-coded, see FaceEdgeInvisibility). Raw value.
+		code: [70],
+		name: 'invisibleEdges',
+		parser: Identity,
+	},
+	{
+		code: [13],
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			setVertexAt(entity, 3, PointParser(curr, scanner, entity))
+			return null
+		},
+	},
+	{
+		code: [12],
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			setVertexAt(entity, 2, PointParser(curr, scanner, entity))
+			return null
+		},
+	},
+	{
+		code: [11],
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			setVertexAt(entity, 1, PointParser(curr, scanner, entity))
+			return null
+		},
+	},
+	{
+		code: [10],
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			setVertexAt(entity, 0, PointParser(curr, scanner, entity))
+			return null
+		},
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonEntitySnippets)
+
+const faceParser: DXFParser = createRecordParser(FaceEntityParserSnippets)
+
+export const FaceEntityName = '3DFACE'
+
+export const parseFaceEntity: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	faceParser(curr, scanner, entity)
+	return entity
+}

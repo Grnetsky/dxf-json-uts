@@ -1,0 +1,47 @@
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity } from '../../shared/parserGenerator.uts'
+import { CommonTableEntryParserSnippets } from '../shared.uts'
+
+/**
+ * BLOCK_RECORD table entry: { bmpPreview, scalability, explodability,
+ * insertionUnits, layoutObjects, name, subclassMarker }
+ * plus the common table entry fields (handle, ownerObjectId, xdata).
+ */
+const BlockRecordTableParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [310],
+		name: 'bmpPreview',
+		parser: Identity,
+	},
+	{
+		code: [281],
+		name: 'scalability',
+		parser: Identity,
+	},
+	{
+		code: [280],
+		name: 'explodability',
+		parser: Identity,
+	},
+	{
+		code: [70],
+		name: 'insertionUnits',
+		parser: Identity,
+	},
+	{
+		code: [340],
+		name: 'layoutObjects',
+		parser: Identity,
+	},
+	{
+		code: [2],
+		name: 'name',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonTableEntryParserSnippets)
+
+export const parseBlockRecordTable: DXFParser = createRecordParser(BlockRecordTableParserSnippets)

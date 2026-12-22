@@ -1,0 +1,179 @@
+// https://help.autodesk.com/view/OARX/2023/ENU/?guid=GUID-EDD54EAC-A339-4EBA-AEA6-EC8066505E2B
+export class DimensionType {
+	static Rotated: number = 0
+	static Aligned: number = 1
+	static Angular: number = 2
+	static Diameter: number = 3
+	static Radius: number = 4
+	static Angular3Point: number = 5
+	static Ordinate: number = 6
+	static ReferenceIsExclusive: number = 32
+	static IsOrdinateXTypeFlag: number = 64
+	static IsCustomTextPositionFlag: number = 128
+}
+
+export class AttachmentPoint {
+	static TopLeft: number = 1
+	static TopCenter: number = 2
+	static TopRight: number = 3
+	static MiddleLeft: number = 4
+	static MiddleCenter: number = 5
+	static MiddleRight: number = 6
+	static BottomLeft: number = 7
+	static BottomCenter: number = 8
+	static BottomRight: number = 9
+}
+
+export class DimensionTextLineSpacing {
+	static AtLeast: number = 1
+	static Exact: number = 2
+}
+
+export class DimensionTextVertical {
+	static Center: number = 0
+	static Above: number = 1
+	static Outside: number = 2
+	static JIS: number = 3
+	static Below: number = 4
+}
+
+/**
+ * Sets dimension text movement rules.
+ *
+ * @see https://help.autodesk.com/view/ACD/2024/ENU/?guid=GUID-10475059-6A2E-40B2-AF30-E92F104E9C03
+ */
+export class DimensionTextMoveRule {
+	/** Moves the dimension line with dimension text */
+	static WithDimension: number = 0
+	/** Adds a leader when dimension text is moved */
+	static AddLeader: number = 1
+	/** Allows text to be moved freely without a leader */
+	static Independent: number = 2
+}
+
+/**
+ * Determines how dimension text and arrows are arranged when space is not sufficient to place both within the extension lines.
+ *
+ * @see https://help.autodesk.com/view/ACD/2024/ENU/?guid=GUID-2F8FA7E7-C79F-40EA-A416-C4B02D09F310
+ */
+export class DimensionTextFit {
+	/** Places both text and arrows outside extension lines */
+	static BothOutside: number = 0
+	/** Moves arrows first, then text */
+	static ArrowFirst: number = 1
+	/** Moves text first, then arrows */
+	static TextFirst: number = 2
+	/** Moves either text or arrows, whichever fits best */
+	static Auto: number = 3
+}
+
+export class DimensionZeroSuppression {
+	static Feet: number = 0
+	static None: number = 1
+	static Inch: number = 2
+	static FeetAndInch: number = 3
+	static Leading: number = 4
+	static Trailing: number = 8
+	static LeadingAndTrailing: number = 12
+}
+
+/**
+ * Suppresses zeros for angular dimensions.
+ *
+ * @see https://help.autodesk.com/view/ACD/2024/ENU/?guid=GUID-69E9BFD3-06A4-468D-88F0-7C9741407194
+ */
+export class DimensionZeroSuppressionAngular {
+	/** Displays all leading and trailing zeros */
+	static None: number = 0
+	/** Suppresses leading zeros in decimal dimensions (for example, `0.5000` becomes `.5000`) */
+	static Leading: number = 1
+	/** Suppresses trailing zeros in decimal dimensions (for example, `12.5000` becomes `12.5`) */
+	static Trailing: number = 2
+	/** Suppresses leading and trailing zeros (for example, `0.5000` becomes `.5`) */
+	static LeadingAndTrailing: number = 3
+}
+
+/**
+ * Justify horizontal alignment of dimension text
+ */
+export class DimensionTextHorizontal {
+	/** Positions the text above the dimension line and center-justifies it between the extension lines */
+	static Center: number = 0
+	/** Above dimension line and next to first extension line */
+	static First: number = 1
+	/** Above dimension line and next to second extension line */
+	static Second: number = 2
+	/**
+	* Above and center-justified to first extension line
+	*
+	* In linear dimension, typically it's rotated in 90 degrees to extension line.
+	*/
+	static OverFirst: number = 3
+	/**
+	* Above and center-justified to second extension line
+	*
+	* In linear dimension, typically it's rotated in 90 degrees to extension line.
+	*/
+	static OverSecond: number = 4
+}
+
+export class DimensionToleranceTextVertical {
+	static Bottom: number = 0
+	static Center: number = 1
+	static Top: number = 2
+}
+
+/**
+ * Controls the background of dimension text.
+ *
+ * @see https://help.autodesk.com/view/ACD/2024/ENU/?guid=GUID-4E38E29F-DE85-4791-A2E7-4DC22842B1B4
+ */
+export class DimensionTextFill {
+	/** No background */
+	static None: number = 0
+	/** The background color of the drawing */
+	static UseDrawingBackground: number = 1
+	/** The background specified by DIMTFILLCLR */
+	static Custom: number = 2
+}
+
+/**
+ * Sets the fraction format when `DIMLUNIT` is set to `4` (`Architectural`) or `5` (`Fractional`)
+ *
+ * @see https://help.autodesk.com/view/ACD/2024/ENU/?guid=GUID-6A35A398-ED55-4EC3-88F2-23F6FBADF1BE
+ */
+export class DimensionFractionFormat {
+	static Horizontal: number = 0
+	static Diagonal: number = 1
+	/** For example, 1/2 */
+	static NotStacked: number = 2
+}
+
+/**
+ * Sets units for all dimension types **except Angular**.
+ *
+ * @see https://help.autodesk.com/view/ACD/2024/ENU/?guid=GUID-2ECDF7CF-6EEA-4174-B50C-8630D5002C20
+ */
+export class DimensionUnit {
+	static Scientific: number = 1
+	static Decimal: number = 2
+	static Engineering: number = 3
+	/** Always displayed stacked */
+	static Architectural: number = 4
+	/** Always displayed stacked */
+	static Fractional: number = 5
+	/** Decimal format using Control Panel settings for decimal separator and number grouping symbols */
+	static WindowDesktop: number = 6
+}
+
+/**
+ * Sets the units format for angular dimensions.
+ *
+ * @see https://help.autodesk.com/view/ACD/2025/ENU/?guid=GUID-30F44A49-4250-42D1-AEF2-5E2914ADB02B
+ */
+export class DimensionAngularUnit {
+	static Decimal: number = 0
+	static DegreesMinutesSecond: number = 1
+	static Gradian: number = 2
+	static Radian: number = 3
+}

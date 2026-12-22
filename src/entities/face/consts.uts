@@ -1,0 +1,7 @@
+/** Invisible edge flags of a 3DFACE (group 70, bit-coded). */
+export class FaceEdgeInvisibility {
+	static First: number = 1
+	static Second: number = 2
+	static Third: number = 4
+	static Fourth: number = 8
+}

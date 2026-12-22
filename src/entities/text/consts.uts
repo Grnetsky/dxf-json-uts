@@ -1,0 +1,21 @@
+export class TextGenerationFlag {
+	static NONE: number = 0
+	static MIRRORED_X: number = 2
+	static MIRRORED_Y: number = 4
+}
+
+export class TextHorizontalAlign {
+	static LEFT: number = 0
+	static CENTER: number = 1
+	static RIGHT: number = 2
+	static ALIGNED: number = 3
+	static MIDDLE: number = 4
+	static FIT: number = 5
+}
+
+export class TextVerticalAlign {
+	static BASELINE: number = 0
+	static BOTTOM: number = 1
+	static MIDDLE: number = 2
+	static TOP: number = 3
+}

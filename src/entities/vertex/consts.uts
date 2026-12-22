@@ -1,0 +1,11 @@
+/** VERTEX flags (group 70, bit-coded). */
+export class VertexFlag {
+	static CREATED_BY_CURVE_FIT: number = 1
+	static TANGENT_DEFINED: number = 2
+	static NOT_USED: number = 4
+	static CREATED_BY_SPLINE_FIT: number = 8
+	static SPLINE_CONTROL_POINT: number = 16
+	static FOR_POLYLINE: number = 32
+	static FOR_POLYGON: number = 64
+	static POLYFACE: number = 128
+}

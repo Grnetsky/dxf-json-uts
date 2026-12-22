@@ -1,6 +1,12 @@
 import { DxfArrayScanner } from './scanner/DxfArrayScanner.uts'
 import { parseHeader } from './header/parser.uts'
+import { parseDxfClasses } from './classes/parser.uts'
+import { parseTables } from './tables/parser.uts'
+import { parseBlocks } from './blocks/parser.uts'
 import { parseEntities } from './entities/parser.uts'
+import { parseObjects } from './objects/parser.uts'
+import { parseThumbnailImage } from './thumbnailImage/parser.uts'
+import { parseAcdsData } from './acdsData/parser.uts'
 import { isMatched } from './shared/isMatched.uts'
 
 /** Returns an empty result skeleton. */
@@ -18,15 +24,18 @@ export function createEmptyDxf(): UTSJSONObject {
 	return dxf
 }
 
-/** Top-level loop: reads groups until `0 EOF` and fills `dxf` section by section. */
-export function parseDxfInto(dxf: UTSJSONObject, scanner: DxfArrayScanner): void {
+/**
+ * Top-level loop: reads groups until `0 EOF` and fills `dxf` section by section.
+ * `thumbnailImageFormat`: 'base64' (default) or 'hex'.
+ */
+export function parseDxfInto(dxf: UTSJSONObject, scanner: DxfArrayScanner, thumbnailImageFormat: string = 'base64'): void {
 	let curr = scanner.next()
 
 	while (!isMatched(curr, 0, 'EOF')) {
 		if (isMatched(curr, 0, 'SECTION')) {
 			curr = scanner.next()
 			if (curr.code == 2) {
-				parseSectionInto(dxf, `${curr.value}`, scanner)
+				parseSectionInto(dxf, `${curr.value}`, scanner, thumbnailImageFormat)
 			}
 		}
 		curr = scanner.next()
@@ -38,15 +47,38 @@ export function parseDxfInto(dxf: UTSJSONObject, scanner: DxfArrayScanner): void
  * `2 <name>` group) into `dxf`. Unknown sections are skipped.
  * @returns whether `name` is a known section.
  */
-export function parseSectionInto(dxf: UTSJSONObject, name: string, scanner: DxfArrayScanner): boolean {
+export function parseSectionInto(dxf: UTSJSONObject, name: string, scanner: DxfArrayScanner, thumbnailImageFormat: string = 'base64'): boolean {
 	if (name == 'HEADER') {
 		dxf.set('header', parseHeader(scanner.next(), scanner))
+		return true
+	}
+	if (name == 'CLASSES') {
+		parseDxfClasses(scanner.next(), scanner, dxf)
+		return true
+	}
+	if (name == 'BLOCKS') {
+		dxf.set('blocks', parseBlocks(scanner.next(), scanner))
 		return true
 	}
 	if (name == 'ENTITIES') {
 		dxf.set('entities', parseEntities(scanner.next(), scanner))
 		return true
 	}
-	// TODO: CLASSES, TABLES, BLOCKS, OBJECTS, THUMBNAILIMAGE, ACDSDATA
+	if (name == 'TABLES') {
+		dxf.set('tables', parseTables(scanner.next(), scanner))
+		return true
+	}
+	if (name == 'OBJECTS') {
+		dxf.set('objects', parseObjects(scanner.next(), scanner))
+		return true
+	}
+	if (name == 'THUMBNAILIMAGE') {
+		dxf.set('thumbnailImage', parseThumbnailImage(scanner.next(), scanner, thumbnailImageFormat))
+		return true
+	}
+	if (name == 'ACDSDATA') {
+		dxf.set('acdsData', parseAcdsData(scanner.next(), scanner))
+		return true
+	}
 	return false
 }

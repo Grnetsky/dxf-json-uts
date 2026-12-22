@@ -1,0 +1,61 @@
+export class ViewportStatusFlag {
+	static PERSPECTIVE_MODE: number = 0x1
+	static FRONT_CLIPPING: number = 0x2
+	static BACK_CLIPPING: number = 0x4
+	static UCS_FOLLOW: number = 0x8
+	static FRONT_CLIP_NOT_AT_EYE: number = 0x10
+	static UCS_ICON_VISIBILITY: number = 0x20
+	static UCS_ICON_AT_ORIGIN: number = 0x40
+	static FAST_ZOOM: number = 0x80
+	static SNAP_MODE: number = 0x100
+	static GRID_MODE: number = 0x200
+	static ISOMETRIC_SNAP_STYLE: number = 0x400
+	static HIDE_PLOT_MODE: number = 0x800
+	static K_ISO_PAIR_TOP: number = 0x1000
+	static K_ISO_PAIR_RIGHT: number = 0x2000
+	static VIEWPORT_ZOOM_LOCKING: number = 0x4000
+	static UNUSED: number = 0x8000
+	static NON_RECTANGULAR_CLIPPING: number = 0x10000
+	static VIEWPORT_OFF: number = 0x20000
+	static GRID_BEYOND_DRAWING_LIMITS: number = 0x40000
+	static ADAPTIVE_GRID_DISPLAY: number = 0x80000
+	static SUBDIVISION_BELOW_SPACING: number = 0x100000
+	static GRID_FOLLOWS_WORKPLANE: number = 0x200000
+}
+
+/**
+ * In AutoCAD, all rendering modes except 2D Optimized engage the new 3D graphics pipeline.
+ *
+ * These values directly correspond to the `SHADEMODE` command.
+ */
+export class RenderMode {
+	static OPTIMIZED_2D: number = 0 // classic 2D
+	static WIREFRAME: number = 1
+	static HIDDEN_LINE: number = 2
+	static FLAT_SHADED: number = 3
+	static GOURAUD_SHADED: number = 4
+	static FLAT_SHADED_WITH_WIREFRAME: number = 5
+	static GOURAUD_SHADED_WITH_WIREFRAME: number = 6
+}
+
+export class UCSPerViewport {
+	/** The UCS will not change when this viewport becomes active. */
+	static UCS_UNCHANGED: number = 0
+	/** This viewport stores its own UCS which will become the current UCS whenever the viewport is activated */
+	static HAS_OWN_UCS: number = 1
+}
+
+export class OrthographicType {
+	static NON_ORTHOGRAPHIC: number = 0
+	static TOP: number = 1
+	static BOTTOM: number = 2
+	static FRONT: number = 3
+	static BACK: number = 4
+	static LEFT: number = 5
+	static RIGHT: number = 6
+}
+
+export class DefaultLightingType {
+	static ONE_DISTANT_LIGHT: number = 0
+	static TWO_DISTANT_LIGHTS: number = 1
+}

@@ -1,0 +1,2 @@
+export const SPLINE_SUBDIVISION: number = 4
+export const TESSELLATION_ANGLE: number = Math.PI / 24

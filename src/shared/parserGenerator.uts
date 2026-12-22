@@ -250,20 +250,22 @@ function isIndexFragment(fragment: string): boolean {
 
 function getChild(parent: any, fragment: string): any | null {
 	if (Array.isArray(parent)) {
-		const arr = parent as Array<any>
+		const arr = parent as Array<any | null>
 		const index = parseInt(fragment, 10)
 		return index < arr.length ? arr[index] : null
 	}
 	if (parent instanceof UTSJSONObject) {
-		return (parent as UTSJSONObject).get(fragment)
+		return parent.get(fragment)
 	}
 	return null
 }
 
 function setChild(parent: any, fragment: string, value: any): void {
 	if (Array.isArray(parent)) {
-		const arr = parent as Array<any>
+		const arr = parent as Array<any | null>
 		const index = parseInt(fragment, 10)
+		// like JS `arr[index] = value`: missing slots before index become null
+		while (arr.length < index) arr.push(null)
 		if (index < arr.length) {
 			arr[index] = value
 		} else {
@@ -272,7 +274,7 @@ function setChild(parent: any, fragment: string, value: any): void {
 		return
 	}
 	if (parent instanceof UTSJSONObject) {
-		(parent as UTSJSONObject).set(fragment, value)
+		parent.set(fragment, value)
 	}
 }
 
@@ -288,7 +290,7 @@ export function assignByPath(target: UTSJSONObject, path: string, value: any, ap
 		let child = getChild(parent, fragments[depth])
 		if (child == null) {
 			if (isIndexFragment(fragments[depth + 1])) {
-				const created: Array<any> = []
+				const created: Array<any | null> = []
 				child = created
 			} else {
 				child = new UTSJSONObject()
@@ -312,18 +314,18 @@ export function assignByPath(target: UTSJSONObject, path: string, value: any, ap
 	}
 }
 
-export function Identity(curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null {
+export const Identity: SnippetParser = (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
 	return curr.value
 }
 
-export function PointParser(curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null {
+export const PointParser: SnippetParser = (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
 	return parsePoint(scanner)
 }
 
-export function ToBoolean(curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null {
+export const ToBoolean: SnippetParser = (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
 	return toBoolean(curr.value)
 }
 
-export function Trim(curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null {
+export const Trim: SnippetParser = (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
 	return (curr.value as string).trim()
 }

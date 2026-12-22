@@ -1,0 +1,6 @@
+export class ColorCode {
+	static BYBLOCK: number = 0
+	static BYLAYER: number = 256
+}
+
+export const UndeterminedBlockColor: number = -1

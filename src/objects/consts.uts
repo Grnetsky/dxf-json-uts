@@ -1,0 +1,15 @@
+/** Duplicate record cloning flag (DICTIONARY 281). */
+export class RecordCloneFlag {
+	/** Not applicable: Unrelated to duplication */
+	static NOT_APPLICABLE: number = 0
+	/** Keep existing: When collided, keep previousely existed one and ignore cloned one */
+	static KEEP_EXISTING: number = 1
+	/** Use clone: When collided, use cloned one and ignore previousely existed one */
+	static USE_CLONE: number = 2
+	/** Change cloned name into <xref>$0$<name> */
+	static XREF_VALUE_NAME: number = 3
+	/** Change cloned name into $0$<name> */
+	static VALUE_NAME: number = 4
+	/** Unmangle name: Just use collided name- it maybe dangerous */
+	static UNMANGLE_NAME: number = 5
+}

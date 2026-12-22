@@ -1,0 +1,152 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { DXFParserSnippet, Identity } from '../../shared/parserGenerator.uts'
+import { CommonObjectSnippets } from '../shared.uts'
+
+/**
+ * Assign a parsed element-level field into `object.elements`.
+ *
+ * MLINESTYLE stores per-element data as repeated scalar group codes
+ * (49/62/420/6) instead of explicit element blocks. This helper
+ * reconstructs element objects by filling the first element that does
+ * not yet have the target field, then creating a new element when all
+ * existing ones already contain that field.
+ *
+ * Example parse order:
+ * - offset(49), offset(49), color(420), color(420)
+ * - becomes:
+ *   [{ offset: ... , color: ... }, { offset: ... , color: ... }]
+ */
+function assignMLineStyleElementField(object: UTSJSONObject, field: string, value: any): void {
+	let elements: Array<any> | null = null
+	const existing = object.get('elements')
+	if (existing != null && Array.isArray(existing)) {
+		elements = existing as Array<any>
+	} else {
+		const created: Array<any> = []
+		object.set('elements', created)
+		elements = created
+	}
+	const list = elements!
+
+	for (let i = 0; i < list.length; i++) {
+		const element = list[i] as UTSJSONObject
+		if (element.get(field) == null) {
+			element.set(field, value)
+			return
+		}
+	}
+
+	const element = new UTSJSONObject()
+	element.set(field, value)
+	list.push(element)
+}
+
+/** True when `object.elements` is missing or empty (JS `!object.elements?.length`). */
+function hasNoMLineStyleElements(object: UTSJSONObject): boolean {
+	const existing = object.get('elements')
+	if (existing == null || !Array.isArray(existing)) return true
+	return (existing as Array<any>).length == 0
+}
+
+/**
+ * Parse group code 6 (element line type name).
+ *
+ * This value belongs to an MLINESTYLE element definition, not the style
+ * root object, so it is merged into `object.elements`.
+ */
+const parseMLineStyleLineType = (curr: ScannerGroup, scanner: DxfArrayScanner, object: UTSJSONObject): any | null => {
+	assignMLineStyleElementField(object, 'lineType', curr.value)
+	return null
+}
+
+/**
+ * Parse group code 49 (element offset).
+ *
+ * Offsets are per-element distances from the MLINE centerline and are
+ * stored alongside the matching color/linetype fields in `elements`.
+ */
+const parseMLineStyleOffset = (curr: ScannerGroup, scanner: DxfArrayScanner, object: UTSJSONObject): any | null => {
+	assignMLineStyleElementField(object, 'offset', curr.value)
+	return null
+}
+
+/**
+ * Parse group code 62 (ACI color index).
+ *
+ * In MLINESTYLE, code 62 is overloaded:
+ * - first occurrence before any element data => style `fillColorIndex`
+ * - subsequent occurrences => element `colorIndex`
+ *
+ * We decide by checking whether fill color has been assigned and whether
+ * any element parsing has started.
+ */
+const parseMLineStyleColor = (curr: ScannerGroup, scanner: DxfArrayScanner, object: UTSJSONObject): any | null => {
+	// DXF group code 62 is overloaded in MLINESTYLE:
+	// first usage is fillColorIndex, repeated usages are element colorIndex.
+	if (object.get('fillColorIndex') == null && hasNoMLineStyleElements(object)) {
+		object.set('fillColorIndex', curr.value)
+		return null
+	}
+
+	assignMLineStyleElementField(object, 'colorIndex', curr.value)
+	return null
+}
+
+/**
+ * Parse group code 420 (true color, 24-bit RGB integer).
+ *
+ * Like code 62, code 420 is overloaded in MLINESTYLE:
+ * - first occurrence before element data => style `fillColor`
+ * - subsequent occurrences => element `color`
+ */
+const parseMLineStyleTrueColor = (curr: ScannerGroup, scanner: DxfArrayScanner, object: UTSJSONObject): any | null => {
+	// Group code 420 is also overloaded in MLINESTYLE:
+	// first usage is fillColor, repeated usages are element colors.
+	if (object.get('fillColor') == null && hasNoMLineStyleElements(object)) {
+		object.set('fillColor', curr.value)
+		return null
+	}
+
+	assignMLineStyleElementField(object, 'color', curr.value)
+	return null
+}
+
+/**
+ * Parser snippets for the AcDbMlineStyle object:
+ * { subclassMarker, styleName, flags, description, fillColorIndex, fillColor,
+ * startAngle, endAngle, elementCount,
+ * elements: { offset?, colorIndex?, color?, lineType? }[] }.
+ *
+ * Repeated element-related group codes are marked `isMultiple: true`
+ * so the parser invokes the handlers for every occurrence and allows us
+ * to rebuild the full `elements` array.
+ */
+export const MLineStyleSnippets: DXFParserSnippet[] = ([
+	{
+		code: [6],
+		parser: parseMLineStyleLineType,
+		isMultiple: true,
+	},
+	{
+		code: [62],
+		parser: parseMLineStyleColor,
+		isMultiple: true,
+	},
+	{
+		code: [420],
+		parser: parseMLineStyleTrueColor,
+		isMultiple: true,
+	},
+	{
+		code: [49],
+		parser: parseMLineStyleOffset,
+		isMultiple: true,
+	},
+	{ code: [71], name: 'elementCount', parser: Identity },
+	{ code: [52], name: 'endAngle', parser: Identity },
+	{ code: [51], name: 'startAngle', parser: Identity },
+	{ code: [3], name: 'description', parser: Identity },
+	{ code: [70], name: 'flags', parser: Identity },
+	{ code: [2], name: 'styleName', parser: Identity },
+	{ code: [100], name: 'subclassMarker', parser: Identity },
+] as DXFParserSnippet[]).concat(CommonObjectSnippets)

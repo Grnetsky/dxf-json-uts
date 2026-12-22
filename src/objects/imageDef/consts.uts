@@ -1,0 +1,5 @@
+export class ImageResolutionUnits {
+	static NOUNIT: number = 0
+	static CENTIMETERS: number = 2
+	static INCH: number = 5
+}

@@ -1,0 +1,308 @@
+{
+ "entities": [
+  {
+   "file": "src/entities/acadProxyEntity/parser.uts",
+   "type": "ACAD_PROXY_ENTITY"
+  },
+  {
+   "file": "src/entities/arc/parser.uts",
+   "type": "ARC"
+  },
+  {
+   "file": "src/entities/arc_dimension/parser.uts",
+   "type": "ARC_DIMENSION"
+  },
+  {
+   "file": "src/entities/attdef/parser.uts",
+   "type": "ATTDEF"
+  },
+  {
+   "file": "src/entities/attribute/parser.uts",
+   "type": "ATTRIB"
+  },
+  {
+   "file": "src/entities/body/parser.uts",
+   "type": "BODY"
+  },
+  {
+   "file": "src/entities/circle/parser.uts",
+   "type": "CIRCLE"
+  },
+  {
+   "file": "src/entities/dimension/parser.uts",
+   "type": "DIMENSION"
+  },
+  {
+   "file": "src/entities/ellipse/parser.uts",
+   "type": "ELLIPSE"
+  },
+  {
+   "file": "src/entities/face/parser.uts",
+   "type": "3DFACE"
+  },
+  {
+   "file": "src/entities/image/parser.uts",
+   "type": "IMAGE"
+  },
+  {
+   "file": "src/entities/insert/parser.uts",
+   "type": "INSERT"
+  },
+  {
+   "file": "src/entities/leader/parser.uts",
+   "type": "LEADER"
+  },
+  {
+   "file": "src/entities/line/parser.uts",
+   "type": "LINE"
+  },
+  {
+   "file": "src/entities/light/parser.uts",
+   "type": "LIGHT"
+  },
+  {
+   "file": "src/entities/lwpolyline/parser.uts",
+   "type": "LWPOLYLINE"
+  },
+  {
+   "file": "src/entities/mesh/parser.uts",
+   "type": "MESH"
+  },
+  {
+   "file": "src/entities/mline/parser.uts",
+   "type": "MLINE"
+  },
+  {
+   "file": "src/entities/mtext/parser.uts",
+   "type": "MTEXT"
+  },
+  {
+   "file": "src/entities/multileader/parser.uts",
+   "type": "MULTILEADER"
+  },
+  {
+   "file": "src/entities/point/parser.uts",
+   "type": "POINT"
+  },
+  {
+   "file": "src/entities/polyline/parser.uts",
+   "type": "POLYLINE"
+  },
+  {
+   "file": "src/entities/ray/parser.uts",
+   "type": "RAY"
+  },
+  {
+   "file": "src/entities/region/parser.uts",
+   "type": "REGION"
+  },
+  {
+   "file": "src/entities/section/parser.uts",
+   "type": "SECTION"
+  },
+  {
+   "file": "src/entities/seqend/parser.uts",
+   "type": "SEQEND"
+  },
+  {
+   "file": "src/entities/shape/parser.uts",
+   "type": "SHAPE"
+  },
+  {
+   "file": "src/entities/solid/parser.uts",
+   "type": "SOLID"
+  },
+  {
+   "file": "src/entities/solid3d/parser.uts",
+   "type": "3DSOLID"
+  },
+  {
+   "file": "src/entities/spline/parser.uts",
+   "type": "SPLINE"
+  },
+  {
+   "file": "src/entities/sun/parser.uts",
+   "type": "SUN"
+  },
+  {
+   "file": "src/entities/surface/parser.uts",
+   "type": "SURFACE"
+  },
+  {
+   "file": "src/entities/surface/parser.uts",
+   "type": "PLANESURFACE"
+  },
+  {
+   "file": "src/entities/surface/parser.uts",
+   "type": "NURBSURFACE"
+  },
+  {
+   "file": "src/entities/surface/parser.uts",
+   "type": "EXTRUDEDSURFACE"
+  },
+  {
+   "file": "src/entities/surface/parser.uts",
+   "type": "SWEPTSURFACE"
+  },
+  {
+   "file": "src/entities/surface/parser.uts",
+   "type": "REVOLVEDSURFACE"
+  },
+  {
+   "file": "src/entities/surface/parser.uts",
+   "type": "LOFTEDSURFACE"
+  },
+  {
+   "file": "src/entities/text/parser.uts",
+   "type": "TEXT"
+  },
+  {
+   "file": "src/entities/table/parser.uts",
+   "type": "ACAD_TABLE"
+  },
+  {
+   "file": "src/entities/tolerance/parser.uts",
+   "type": "TOLERANCE"
+  },
+  {
+   "file": "src/entities/trace/parser.uts",
+   "type": "TRACE"
+  },
+  {
+   "file": "src/entities/hatch/parser.uts",
+   "type": "HATCH"
+  },
+  {
+   "file": "src/entities/vertex/parser.uts",
+   "type": "VERTEX"
+  },
+  {
+   "file": "src/entities/viewport/parser.uts",
+   "type": "VIEWPORT"
+  },
+  {
+   "file": "src/entities/wipeout/parser.uts",
+   "type": "WIPEOUT"
+  },
+  {
+   "file": "src/entities/ole2frame/parser.uts",
+   "type": "OLE2FRAME"
+  },
+  {
+   "file": "src/entities/xline/parser.uts",
+   "type": "XLINE"
+  }
+ ],
+ "tables": [
+  {
+   "file": "src/tables/appId/parser.uts",
+   "type": "APPID"
+  },
+  {
+   "file": "src/tables/blockRecord/parser.uts",
+   "type": "BLOCK_RECORD"
+  },
+  {
+   "file": "src/tables/dimStyle/parser.uts",
+   "type": "DIMSTYLE"
+  },
+  {
+   "file": "src/tables/layer/parser.uts",
+   "type": "LAYER"
+  },
+  {
+   "file": "src/tables/ltype/parser.uts",
+   "type": "LTYPE"
+  },
+  {
+   "file": "src/tables/style/parser.uts",
+   "type": "STYLE"
+  },
+  {
+   "file": "src/tables/ucs/parser.uts",
+   "type": "UCS"
+  },
+  {
+   "file": "src/tables/view/parser.uts",
+   "type": "VIEW"
+  },
+  {
+   "file": "src/tables/vport/parser.uts",
+   "type": "VPORT"
+  }
+ ],
+ "objects": [
+  {
+   "file": "src/objects/layout/parser.uts",
+   "type": "LAYOUT"
+  },
+  {
+   "file": "src/objects/plotSettings/parser.uts",
+   "type": "PLOTSETTINGS"
+  },
+  {
+   "file": "src/objects/dictionary/parser.uts",
+   "type": "DICTIONARY"
+  },
+  {
+   "file": "src/objects/dictionary/parser.uts",
+   "type": "ACDBDICTIONARYWDFLT"
+  },
+  {
+   "file": "src/objects/xrecord/parser.uts",
+   "type": "XRECORD"
+  },
+  {
+   "file": "src/objects/scale/parser.uts",
+   "type": "SCALE"
+  },
+  {
+   "file": "src/objects/dictionaryVar/parser.uts",
+   "type": "DICTIONARYVAR"
+  },
+  {
+   "file": "src/objects/wipeoutVariables/parser.uts",
+   "type": "WIPEOUTVARIABLES"
+  },
+  {
+   "file": "src/objects/rasterVariables/parser.uts",
+   "type": "RASTERVARIABLES"
+  },
+  {
+   "file": "src/objects/sortentsTable/parser.uts",
+   "type": "SORTENTSTABLE"
+  },
+  {
+   "file": "src/objects/spatial_filter/parser.uts",
+   "type": "SPATIAL_FILTER"
+  },
+  {
+   "file": "src/objects/imageDef/parser.uts",
+   "type": "IMAGEDEF"
+  },
+  {
+   "file": "src/objects/mleaderStyle/parser.uts",
+   "type": "MLEADERSTYLE"
+  },
+  {
+   "file": "src/objects/mlineStyle/parser.uts",
+   "type": "MLINESTYLE"
+  },
+  {
+   "file": "src/objects/group/parser.uts",
+   "type": "GROUP"
+  },
+  {
+   "file": "src/objects/layer_filter/parser.uts",
+   "type": "LAYER_FILTER"
+  },
+  {
+   "file": "src/objects/layer_index/parser.uts",
+   "type": "LAYER_INDEX"
+  },
+  {
+   "file": "src/objects/dimassoc/parser.uts",
+   "type": "DIMASSOC"
+  }
+ ]
+}

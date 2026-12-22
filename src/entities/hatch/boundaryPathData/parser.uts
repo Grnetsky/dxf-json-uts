@@ -1,0 +1,28 @@
+import { DxfArrayScanner, ScannerGroup } from '../../../scanner/DxfArrayScanner.uts'
+import { createParser, SnippetParser } from '../../../shared/parserGenerator.uts'
+import { EdgeBoundaryPathDataSnippets } from './edge.uts'
+import { PolylineSnippets } from './polyline.uts'
+
+// BoundaryPathTypeFlag.Polyline of consts/hatch (not ported as a module yet)
+const BOUNDARY_PATH_TYPE_POLYLINE = 2
+
+/**
+ * Parses one boundary path starting at its group 92:
+ * { boundaryPathTypeFlag, ... } with the polyline fields when the flag has
+ * the Polyline bit, else the edge fields.
+ */
+export const parseBoundaryPathData: SnippetParser = (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+	// assume start with 92
+	const boundaryPathData = new UTSJSONObject()
+	boundaryPathData.set('boundaryPathTypeFlag', curr.value)
+	const isPolyline = ((curr.value as number) & BOUNDARY_PATH_TYPE_POLYLINE) != 0
+
+	const next = scanner.next()
+
+	if (isPolyline) {
+		createParser(PolylineSnippets)(next, scanner, boundaryPathData)
+		return boundaryPathData
+	}
+	createParser(EdgeBoundaryPathDataSnippets)(next, scanner, boundaryPathData)
+	return boundaryPathData
+}

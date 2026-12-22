@@ -1,0 +1,99 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity } from '../../shared/parserGenerator.uts'
+import { integerRange } from '../../shared/json.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
+
+/**
+ * VERTEX: { x, y, z, startWidth, hasStartWidth, endWidth, hasEndWidth, bulge,
+ * flag, tangentDirection, faces (groups 71-74 in file order), id,
+ * subclassMarker } plus the common entity fields.
+ */
+function createDefaultVertexEntity(): UTSJSONObject {
+	const entity = new UTSJSONObject()
+	entity.set('startWidth', 0)
+	entity.set('endWidth', 0)
+	entity.set('bulge', 0)
+	entity.set('tangentDirection', 0)
+	return entity
+}
+
+const VertexParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [91],
+		name: 'id',
+		parser: Identity,
+	},
+	{
+		code: integerRange(71, 75),
+		name: 'faces',
+		isMultiple: true, // with isMultiple, values of different codes go to the same place
+		parser: Identity,
+	},
+	{
+		code: [50],
+		name: 'tangentDirection',
+		parser: Identity,
+	},
+	{
+		code: [70],
+		name: 'flag',
+		parser: Identity,
+	},
+	{
+		code: [42],
+		name: 'bulge',
+		parser: Identity,
+	},
+	{
+		// `endWidth` defaults to 0; `hasEndWidth` tells that 41 was written, so
+		// a written 0 can be told apart from "use the POLYLINE default width"
+		code: [41],
+		name: 'endWidth',
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			entity.set('hasEndWidth', true)
+			return curr.value
+		},
+	},
+	{
+		// see 41
+		code: [40],
+		name: 'startWidth',
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			entity.set('hasStartWidth', true)
+			return curr.value
+		},
+	},
+	{
+		code: [30],
+		name: 'z',
+		parser: Identity,
+	},
+	{
+		code: [20],
+		name: 'y',
+		parser: Identity,
+	},
+	{
+		code: [10],
+		name: 'x',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+	{
+		code: [100], // skip for AcDbVertex
+	},
+] as DXFParserSnippet[]).concat(CommonEntitySnippets)
+
+const vertexParser: DXFParser = createRecordParser(VertexParserSnippets, createDefaultVertexEntity())
+
+export const VertexEntityName = 'VERTEX'
+
+export const parseVertex: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	vertexParser(curr, scanner, entity)
+	return entity
+}

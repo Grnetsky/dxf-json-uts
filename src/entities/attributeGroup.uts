@@ -1,0 +1,53 @@
+import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
+import { DXFParserSnippet } from '../shared/parserGenerator.uts'
+import { setIfAbsent } from '../shared/json.uts'
+
+/**
+ * 71 / 72 mean different things in the AcDbText group and in the attribute
+ * group (AcDbAttribute / AcDbAttributeDefinition, after the lock position
+ * flag 280):
+ * - AcDbText: 71 = text generation flag, 72 = horizontal justification.
+ * - attribute group: 71 = attribute type (1 = single line, 2 = multiline
+ *   ATTRIB, 4 = multiline ATTDEF), 72 = undocumented, kept raw as `unknown72`.
+ *
+ * `legacy71Name` / `legacy72Name`: fields where ATTRIB kept these values
+ * before (pass null when not needed).
+ */
+export function createAttributeGroupSnippets(
+	attributeSubclass: string,
+	generationFlagName: string,
+	horizontalJustificationName: string,
+	legacy71Name: string | null = null,
+	legacy72Name: string | null = null,
+): DXFParserSnippet[] {
+	const inAttributeGroup = (entity: UTSJSONObject): boolean => entity.get('subclassMarker') == attributeSubclass
+
+	return [
+		{
+			code: [71],
+			isMultiple: true,
+			parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+				if (inAttributeGroup(entity)) {
+					setIfAbsent(entity, 'attributeType', curr.value)
+					if (legacy71Name != null) setIfAbsent(entity, legacy71Name, curr.value)
+				} else {
+					setIfAbsent(entity, generationFlagName, curr.value)
+				}
+				return null
+			},
+		},
+		{
+			code: [72],
+			isMultiple: true,
+			parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+				if (inAttributeGroup(entity)) {
+					setIfAbsent(entity, 'unknown72', curr.value)
+					if (legacy72Name != null) setIfAbsent(entity, legacy72Name, curr.value)
+				}
+				// same as before: the first 72 of the record
+				setIfAbsent(entity, horizontalJustificationName, curr.value)
+				return null
+			},
+		},
+	] as DXFParserSnippet[]
+}

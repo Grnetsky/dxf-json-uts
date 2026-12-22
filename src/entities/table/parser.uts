@@ -1,0 +1,202 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createParser, DXFParser, DXFParserSnippet, Identity, PointParser } from '../../shared/parserGenerator.uts'
+import { ensureArray, toBoolean } from '../../shared/json.uts'
+import { parsePoint } from '../../shared/parsePoint.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
+
+/**
+ * ACAD_TABLE: { name, startPoint, version, tableStyleId, blockRecordHandle,
+ * directionVector, tableValue, rowCount, columnCount, overrideFlag,
+ * borderColorOverrideFlag, borderLineweightOverrideFlag,
+ * borderVisibilityOverrideFlag, rowHeights[], columnWidths[],
+ * extrusionDirection, subclassMarker, cells[] } plus the common entity fields.
+ *
+ * cell: { cellType, flag, mergedValue, autoFit, borderWidth, borderHeight,
+ * overrideFlag, virtualEdgeFlag, rotation, fieldObjectId, textStyle,
+ * textHeight, alignment, textColor, backgroundColor, *BorderColor,
+ * *BorderLineweight, *BorderVisibility, isBackgroundFilled, extendedFlags,
+ * blockTableRecordHandle, blockScale, attrDefCount, attrDefHandles[],
+ * attrDefTexts[], text, value }
+ *
+ * cell value: { flags, dataType, string, double, long, point, unitType,
+ * formatString, formattedValue }
+ */
+
+// The header (AcDbEntity, AcDbBlockReference, start of AcDbTable) runs up to the first cell (171)
+const TableHeaderSnippets: DXFParserSnippet[] = ([
+	{ code: [210], name: 'extrusionDirection', parser: PointParser },
+	{ code: [142], name: 'columnWidths', parser: Identity, isMultiple: true },
+	{ code: [141], name: 'rowHeights', parser: Identity, isMultiple: true },
+	{ code: [96], name: 'borderVisibilityOverrideFlag', parser: Identity },
+	{ code: [95], name: 'borderLineweightOverrideFlag', parser: Identity },
+	{ code: [94], name: 'borderColorOverrideFlag', parser: Identity },
+	{ code: [93], name: 'overrideFlag', parser: Identity },
+	{ code: [91], name: 'rowCount', parser: Identity },
+	{ code: [90], name: 'tableValue', parser: Identity },
+	{ code: [11], name: 'directionVector', parser: PointParser },
+	{ code: [343], name: 'blockRecordHandle', parser: Identity },
+	{ code: [342], name: 'tableStyleId', parser: Identity },
+	{ code: [280], name: 'version', parser: Identity },
+	{ code: [10], name: 'startPoint', parser: PointParser },
+	{ code: [2], name: 'name', parser: Identity },
+] as DXFParserSnippet[])
+	.concat(CommonEntitySnippets)
+	.concat([
+		// 92 overlaps with the common snippet (proxy graphics), so give it a higher priority
+		{ code: [92], name: 'columnCount', parser: Identity },
+		// AcDbBlockReference / AcDbTable subclass markers. The last value (AcDbTable) remains.
+		{
+			code: [100],
+			name: 'subclassMarker',
+			parser: Identity,
+			isMultiple: true,
+			isReducible: true,
+		},
+	] as DXFParserSnippet[])
+
+const CellScalarCodes: number[] = [
+	172, 173, 174, 175, 176, 91, 178, 145, 344, 7, 140, 170, 64, 63, 69, 65, 66, 68, 279, 275, 276, 278, 92, 340, 144, 179,
+]
+const CellScalarNames: string[] = [
+	'flag',
+	'mergedValue',
+	'autoFit',
+	'borderWidth',
+	'borderHeight',
+	'overrideFlag',
+	'virtualEdgeFlag',
+	'rotation',
+	'fieldObjectId',
+	'textStyle',
+	'textHeight',
+	'alignment',
+	'textColor',
+	'backgroundColor',
+	'topBorderColor',
+	'rightBorderColor',
+	'bottomBorderColor',
+	'leftBorderColor',
+	'topBorderLineweight',
+	'rightBorderLineweight',
+	'bottomBorderLineweight',
+	'leftBorderLineweight',
+	'extendedFlags',
+	'blockTableRecordHandle',
+	'blockScale',
+	'attrDefCount',
+]
+
+const CellBooleanCodes: number[] = [283, 289, 285, 286, 288]
+const CellBooleanNames: string[] = [
+	'isBackgroundFilled',
+	'topBorderVisibility',
+	'rightBorderVisibility',
+	'bottomBorderVisibility',
+	'leftBorderVisibility',
+]
+
+function indexOfCode(codes: number[], code: number): number {
+	for (let i = 0; i < codes.length; i++) {
+		if (codes[i] == code) return i
+	}
+	return -1
+}
+
+function createDefaultTableEntity(): UTSJSONObject {
+	const entity = new UTSJSONObject()
+	entity.set('rowHeights', [] as Array<any>)
+	entity.set('columnWidths', [] as Array<any>)
+	return entity
+}
+
+const tableHeaderParser: DXFParser = createParser(TableHeaderSnippets, createDefaultTableEntity())
+
+/** Consumes from after 301 (CELL_VALUE) up to 304 (ACVALUE_END) */
+function parseCellValue(scanner: DxfArrayScanner): UTSJSONObject {
+	const value = new UTSJSONObject()
+	let chunks = ''
+	let curr = scanner.next()
+
+	// Also stop at 171 so damaged data without 304 does not swallow the next cell
+	while (curr.code != 0 && curr.code != 304 && curr.code != 171) {
+		const code = curr.code
+		if (code == 93) {
+			value.set('flags', curr.value)
+		} else if (code == 90) {
+			value.set('dataType', curr.value)
+		} else if (code == 2 || code == 3) {
+			chunks += `${curr.value}`
+		} else if (code == 1) {
+			value.set('string', chunks + `${curr.value}`)
+			chunks = ''
+		} else if (code == 140) {
+			value.set('double', curr.value)
+		} else if (code == 91) {
+			value.set('long', curr.value)
+		} else if (code == 11) {
+			value.set('point', parsePoint(scanner))
+		} else if (code == 94) {
+			value.set('unitType', curr.value)
+		} else if (code == 300) {
+			value.set('formatString', `${curr.value}`)
+		} else if (code == 302) {
+			value.set('formattedValue', `${curr.value}`)
+		}
+		curr = scanner.next()
+	}
+	if (curr.code == 0 || curr.code == 171) scanner.rewind()
+	if (chunks != '' && value.get('string') == null) value.set('string', chunks)
+	return value
+}
+
+export const TableEntityName = 'ACAD_TABLE'
+
+export const parseTableEntity: EntityParseFn = (scanner: DxfArrayScanner, start: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	tableHeaderParser(start, scanner, entity)
+	entity.set('cells', [] as Array<any>)
+	const cells = entity.get('cells') as Array<any>
+
+	let cell: UTSJSONObject | null = null
+	let textChunks = ''
+	let curr = scanner.next()
+
+	while (curr.code != 0) {
+		const code = curr.code
+		const c = cell
+		if (code == 1001) {
+			// XDATA at the end of the entity (after the cells). Delegated to the header parser, which collects it as xdata.
+			tableHeaderParser(curr, scanner, entity)
+		} else if (code == 171) {
+			const created = new UTSJSONObject()
+			created.set('cellType', curr.value)
+			cell = created
+			textChunks = ''
+			cells.push(created)
+		} else if (c != null) {
+			const booleanIndex = indexOfCode(CellBooleanCodes, code)
+			const scalarIndex = indexOfCode(CellScalarCodes, code)
+			if (code == 301) {
+				c.set('value', parseCellValue(scanner))
+			} else if (code == 2 || code == 3) {
+				textChunks += `${curr.value}`
+			} else if (code == 1) {
+				c.set('text', textChunks + `${curr.value}`)
+				textChunks = ''
+			} else if (code == 331) {
+				ensureArray(c, 'attrDefHandles').push(`${curr.value}`)
+			} else if (code == 300) {
+				ensureArray(c, 'attrDefTexts').push(`${curr.value}`)
+			} else if (booleanIndex >= 0) {
+				c.set(CellBooleanNames[booleanIndex], toBoolean(curr.value))
+			} else if (scalarIndex >= 0) {
+				c.set(CellScalarNames[scalarIndex], curr.value)
+			}
+			// Anything else (table-level override groups after the cells, etc.) is ignored
+		}
+		curr = scanner.next()
+	}
+	scanner.rewind()
+
+	return entity
+}

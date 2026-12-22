@@ -1,0 +1,53 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity, ToBoolean } from '../../shared/parserGenerator.uts'
+import { CommonEntitySnippets, createLongStringSnippet, EntityParseFn } from '../shared.uts'
+
+/**
+ * 3DSOLID: { version, data, dataLines, hasRevisionGuid, guid, subclassMarker, historyObjectSoftId }
+ * plus the common entity fields. Like the original, the temporary
+ * `_code3text` / `_code1text` fields of createLongStringSnippet are kept.
+ */
+const SolidEntityParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [350],
+		name: 'historyObjectSoftId',
+		parser: Identity,
+	},
+	{
+		code: [100], // AcDb3dSolid
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+	{
+		code: [2],
+		name: 'guid',
+		parser: Identity,
+	},
+	{
+		code: [290],
+		name: 'hasRevisionGuid',
+		parser: ToBoolean,
+	},
+] as DXFParserSnippet[])
+	.concat(createLongStringSnippet('data', 'dataLines'))
+	.concat([
+		{
+			code: [70],
+			name: 'version',
+			parser: Identity,
+		},
+		{
+			code: [100], // AcDbModelerGeometry
+		},
+	] as DXFParserSnippet[])
+	.concat(CommonEntitySnippets)
+
+const solid3DParser: DXFParser = createRecordParser(SolidEntityParserSnippets)
+
+export const Solid3DEntityName = '3DSOLID'
+
+export const parseSolid3DEntity: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	solid3DParser(curr, scanner, entity)
+	return entity
+}

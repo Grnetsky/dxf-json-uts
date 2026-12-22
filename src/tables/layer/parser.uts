@@ -1,0 +1,79 @@
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity, ToBoolean } from '../../shared/parserGenerator.uts'
+import { XDataParserSnippets } from '../../shared/xdata.uts'
+import { CommonTableEntryParserSnippets } from '../shared.uts'
+
+/**
+ * LAYER table entry: { transparency, colorName, trueColor, unknown348HardId,
+ * materialObjectId, plotStyleNameObjectId, lineweight, isPlotting, lineType,
+ * colorIndex, standardFlag, name, subclassMarker }
+ * plus the common table entry fields (handle, ownerObjectId, xdata).
+ */
+const LayerTableParserSnippets: DXFParserSnippet[] = XDataParserSnippets.concat([
+	{
+		code: [440],
+		name: 'transparency',
+		parser: Identity,
+	},
+	{
+		code: [430],
+		name: 'colorName',
+		parser: Identity,
+	},
+	{
+		code: [420],
+		name: 'trueColor',
+		parser: Identity,
+	},
+	{
+		code: [348],
+		name: 'unknown348HardId',
+		parser: Identity,
+	},
+	{
+		code: [347],
+		name: 'materialObjectId',
+		parser: Identity,
+	},
+	{
+		code: [390],
+		name: 'plotStyleNameObjectId',
+		parser: Identity,
+	},
+	{
+		code: [370],
+		name: 'lineweight',
+		parser: Identity,
+	},
+	{
+		code: [290],
+		name: 'isPlotting',
+		parser: ToBoolean,
+	},
+	{
+		code: [6],
+		name: 'lineType',
+		parser: Identity,
+	},
+	{
+		code: [62],
+		name: 'colorIndex',
+		parser: Identity,
+	},
+	{
+		code: [70],
+		name: 'standardFlag',
+		parser: Identity,
+	},
+	{
+		code: [2],
+		name: 'name',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonTableEntryParserSnippets)
+
+export const parseLayerTable: DXFParser = createRecordParser(LayerTableParserSnippets)

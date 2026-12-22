@@ -1,0 +1,21 @@
+/**
+ * Specifies the linetype of obscured lines.
+ * Obscured linetypes are independent of zoom level,
+ * unlike standard object linetypes.
+ *
+ * Value 0 turns off display of obscured lines and is the default
+ * */
+export class ObscuredLineTypes {
+	static Off: number = 0
+	static Solid: number = 1
+	static Dashed: number = 2
+	static Dotted: number = 3
+	static ShotDash: number = 4
+	static MediumDash: number = 5
+	static LongDash: number = 6
+	static DoubleShortDash: number = 7
+	static DoubleMediumDash: number = 8
+	static DoubleLongDash: number = 9
+	static DoubleMediumLongDash: number = 10
+	static SparseDot: number = 11
+}

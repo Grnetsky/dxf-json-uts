@@ -1,0 +1,107 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity, PointParser, ToBoolean } from '../../shared/parserGenerator.uts'
+import { createAttributeGroupSnippets } from '../attributeGroup.uts'
+import { EmbeddedMTextSnippet } from '../embeddedMText.uts'
+import { EntityParseFn } from '../shared.uts'
+import { createDefaultTextEntity, TextEntityParserSnippets } from '../text/parser.uts'
+
+/**
+ * ATTDEF: the TEXT fields plus { prompt, tag, attributeFlag, isLocked,
+ * isDuplicatedRecord, mtextFlag, isReallyLocked,
+ * numberOfSecondaryAttributes, secondaryAttributesHardIds, alignmentPoint,
+ * annotationScale, attributeType, unknown72, embeddedMText }.
+ */
+const AttDefEntityParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [2], // tag. Not sure why it appears again
+	},
+	{
+		code: [40],
+		name: 'annotationScale',
+		parser: Identity,
+	},
+	{
+		code: [10],
+		name: 'alignmentPoint',
+		parser: PointParser,
+	},
+	{
+		code: [340],
+		name: 'secondaryAttributesHardIds',
+		isMultiple: true,
+		parser: Identity,
+	},
+	{
+		code: [70],
+		name: 'numberOfSecondaryAttributes',
+		parser: Identity,
+	},
+	{
+		code: [70],
+		name: 'isReallyLocked',
+		parser: ToBoolean,
+	},
+	{
+		code: [70],
+		name: 'mtextFlag',
+		parser: Identity,
+	},
+	{
+		code: [280],
+		name: 'isDuplicatedRecord',
+		parser: ToBoolean,
+	},
+	{
+		code: [100], // AcDbXrecord, skip
+	},
+	{
+		code: [280],
+		name: 'isLocked',
+		parser: ToBoolean,
+	},
+	{
+		code: [74],
+		name: 'valign',
+		parser: Identity,
+	},
+	{
+		code: [73], // field length, useless
+	},
+	{
+		code: [70],
+		name: 'attributeFlag',
+		parser: Identity,
+	},
+	{
+		code: [2],
+		name: 'tag',
+		parser: Identity,
+	},
+	{
+		code: [3],
+		name: 'prompt',
+		parser: Identity,
+	},
+	{
+		code: [280], // version number, always 0, useless
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[])
+	.concat(TextEntityParserSnippets.slice(2))
+	.concat(createAttributeGroupSnippets('AcDbAttributeDefinition', 'generationFlag', 'halign'))
+	// multiline attribute: MTEXT after `101 Embedded Object`
+	.concat([EmbeddedMTextSnippet] as DXFParserSnippet[])
+
+const attDefParser: DXFParser = createRecordParser(AttDefEntityParserSnippets, createDefaultTextEntity())
+
+export const AttDefEntityName = 'ATTDEF'
+
+export const parseAttDefEntity: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	attDefParser(curr, scanner, entity)
+	return entity
+}

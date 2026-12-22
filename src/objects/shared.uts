@@ -1,0 +1,29 @@
+import { parseExtensions } from '../shared/extensions.uts'
+import { DXFParserSnippet, Identity } from '../shared/parserGenerator.uts'
+import { XDataParserSnippets } from '../shared/xdata.uts'
+
+/** Snippets shared by all objects. Put them first in an object's list. */
+export const CommonObjectSnippets: DXFParserSnippet[] = XDataParserSnippets.concat([
+	{
+		code: [330],
+		name: 'ownerObjectId',
+		parser: Identity,
+	},
+	{
+		code: [102], // {ACAD_XDICTIONARY
+		parser: parseExtensions,
+	},
+	{
+		code: [102], // {ACAD_REACTORS
+		parser: parseExtensions,
+	},
+	{
+		code: [102], // {application_name
+		parser: parseExtensions,
+	},
+	{
+		code: [5],
+		name: 'handle',
+		parser: Identity,
+	},
+] as DXFParserSnippet[])

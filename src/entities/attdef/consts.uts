@@ -1,0 +1,19 @@
+// entity.invisible = !!(curr.value & 0x01);
+// entity.constant = !!(curr.value & 0x02);
+// entity.verificationRequired = !!(curr.value & 0x04);
+// entity.preset = !!(curr.value & 0x08);
+
+// entity.backwards = !!(curr.value & 0x02);
+// entity.mirrored = !!(curr.value & 0x04);
+export class AttributeFlag {
+	static NONE: number = 0
+	static INVISIBLE: number = 1
+	static CONSTANT: number = 2
+	static VERIFICATION_REQUIRED: number = 4
+	static PRESET: number = 8
+}
+
+export class AttDefMTextFlag {
+	static MULTILINE: number = 2
+	static CONSTANT_MULTILINE: number = 4
+}

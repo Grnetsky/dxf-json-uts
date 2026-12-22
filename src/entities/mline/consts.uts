@@ -1,0 +1,12 @@
+export class MLineJustification {
+	static Top: number = 0
+	static Zero: number = 1
+	static Bottom: number = 2
+}
+
+export class MLineFlags {
+	static HasVertex: number = 1
+	static Closed: number = 2
+	static SuppressStartCaps: number = 4
+	static SuppressEndCaps: number = 8
+}

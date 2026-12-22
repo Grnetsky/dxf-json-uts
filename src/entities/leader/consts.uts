@@ -1,0 +1,6 @@
+export class LeaderCreationFlag {
+	static TextAnnotation: number = 0
+	static ToleranceAnnotation: number = 1
+	static BlockReferenceAnnotation: number = 2
+	static NoAnnotation: number = 3
+}

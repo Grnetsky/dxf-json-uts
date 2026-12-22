@@ -1,6 +1,6 @@
-import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
-import { createRecordParser, DXFParser, DXFParserSnippet, Identity, PointParser } from '../shared/parserGenerator.uts'
-import { CommonEntitySnippets } from './shared.uts'
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity, PointParser } from '../../shared/parserGenerator.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
 
 /**
  * LINE: { startPoint, endPoint, thickness, extrusionDirection, subclassMarker }
@@ -49,7 +49,7 @@ const lineParser: DXFParser = createRecordParser(LineEntityParserSnippets, creat
 
 export const LineEntityName = 'LINE'
 
-export function parseLineEntity(scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject {
+export const parseLineEntity: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
 	const entity = new UTSJSONObject()
 	lineParser(curr, scanner, entity)
 	return entity

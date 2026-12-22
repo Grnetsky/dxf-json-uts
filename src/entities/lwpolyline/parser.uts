@@ -1,0 +1,122 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createParser, createRecordParser, DXFParser, DXFParserSnippet, Identity, PointParser } from '../../shared/parserGenerator.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
+
+/**
+ * LWPOLYLINE: { numberOfVertices, flag, constantWidth, elevation, thickness,
+ * extrusionDirection, vertices, subclassMarker } plus the common entity fields.
+ * Vertex: { x, y, id, startWidth, endWidth, bulge }.
+ */
+function createDefaultLWPolylineEntity(): UTSJSONObject {
+	const extrusion = new UTSJSONObject()
+	extrusion.set('x', 0)
+	extrusion.set('y', 0)
+	extrusion.set('z', 1)
+	const vertices: Array<any> = []
+	const entity = new UTSJSONObject()
+	entity.set('flag', 0)
+	entity.set('elevation', 0)
+	entity.set('thickness', 0)
+	entity.set('extrusionDirection', extrusion)
+	entity.set('vertices', vertices)
+	return entity
+}
+
+function createDefaultLWPolylineVertex(): UTSJSONObject {
+	const vertex = new UTSJSONObject()
+	vertex.set('bulge', 0)
+	return vertex
+}
+
+const LWPolylineVertexSnippets: DXFParserSnippet[] = [
+	{
+		code: [42],
+		name: 'bulge',
+		parser: Identity,
+	},
+	{
+		code: [41],
+		name: 'endWidth',
+		parser: Identity,
+	},
+	{
+		code: [40],
+		name: 'startWidth',
+		parser: Identity,
+	},
+	{
+		code: [91],
+		name: 'id',
+		parser: Identity,
+	},
+	{
+		code: [20],
+		name: 'y',
+		parser: Identity,
+	},
+	{
+		code: [10],
+		name: 'x',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]
+
+const lwPolylineVertexParser: DXFParser = createParser(LWPolylineVertexSnippets, createDefaultLWPolylineVertex())
+
+const LWPolylineSnippets: DXFParserSnippet[] = ([
+	{
+		code: [210],
+		name: 'extrusionDirection',
+		parser: PointParser,
+	},
+	{
+		code: [10],
+		name: 'vertices',
+		isMultiple: true,
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			const vertex = new UTSJSONObject()
+			lwPolylineVertexParser(curr, scanner, vertex)
+			return vertex
+		},
+	},
+	{
+		code: [39],
+		name: 'thickness',
+		parser: Identity,
+	},
+	{
+		code: [38],
+		name: 'elevation',
+		parser: Identity,
+	},
+	{
+		code: [43],
+		name: 'constantWidth',
+		parser: Identity,
+	},
+	{
+		code: [70],
+		name: 'flag',
+		parser: Identity,
+	},
+	{
+		code: [90],
+		name: 'numberOfVertices',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonEntitySnippets)
+
+const lwPolylineParser: DXFParser = createRecordParser(LWPolylineSnippets, createDefaultLWPolylineEntity())
+
+export const LWPolylineEntityName = 'LWPOLYLINE'
+
+export const parseLWPolyline: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	lwPolylineParser(curr, scanner, entity)
+	return entity
+}

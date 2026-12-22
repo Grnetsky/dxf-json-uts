@@ -1,0 +1,16 @@
+export class ImageFlags {
+	static ShowImage: number = 1
+	static ShowImageWhenNotAlignedWithScreen: number = 2
+	static UseClippingBoundary: number = 4
+	static TransparencyIsOn: number = 8
+}
+
+export class ImageClippingBoundaryType {
+	static Rectangular: number = 1
+	static Polygonal: number = 2
+}
+
+export class ImageClipMode {
+	static Outside: number = 0
+	static Inside: number = 1
+}

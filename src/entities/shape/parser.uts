@@ -1,0 +1,83 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity, PointParser } from '../../shared/parserGenerator.uts'
+import { CommonEntitySnippets, EntityParseFn } from '../shared.uts'
+
+/**
+ * SHAPE: { subclassMarker, thickness, insertionPoint, size, shapeName,
+ * rotation, xScale, obliqueAngle, extrusionDirection } plus the common entity
+ * fields.
+ */
+function createDefaultShapeEntity(): UTSJSONObject {
+	const extrusion = new UTSJSONObject()
+	extrusion.set('x', 0)
+	extrusion.set('y', 0)
+	extrusion.set('z', 1)
+	const entity = new UTSJSONObject()
+	entity.set('thickness', 0)
+	entity.set('rotation', 0)
+	entity.set('xScale', 1)
+	entity.set('obliqueAngle', 0)
+	entity.set('extrusionDirection', extrusion)
+	return entity
+}
+
+/** Defaults of a SHAPE entity. Copied by the parser, don't mutate. */
+export const DefaultShapeEntity: UTSJSONObject = createDefaultShapeEntity()
+
+export const ShapeEntityParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [210],
+		name: 'extrusionDirection',
+		parser: PointParser,
+	},
+	{
+		code: [51],
+		name: 'obliqueAngle',
+		parser: Identity,
+	},
+	{
+		code: [41],
+		name: 'xScale',
+		parser: Identity,
+	},
+	{
+		code: [50],
+		name: 'rotation',
+		parser: Identity,
+	},
+	{
+		code: [2],
+		name: 'shapeName',
+		parser: Identity,
+	},
+	{
+		code: [40],
+		name: 'size',
+		parser: Identity,
+	},
+	{
+		code: [10],
+		name: 'insertionPoint',
+		parser: PointParser,
+	},
+	{
+		code: [39],
+		name: 'thickness',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonEntitySnippets)
+
+const shapeParser: DXFParser = createRecordParser(ShapeEntityParserSnippets, DefaultShapeEntity)
+
+export const ShapeEntityName = 'SHAPE'
+
+export const parseShapeEntity: EntityParseFn = (scanner: DxfArrayScanner, curr: ScannerGroup): UTSJSONObject => {
+	const entity = new UTSJSONObject()
+	shapeParser(curr, scanner, entity)
+	return entity
+}

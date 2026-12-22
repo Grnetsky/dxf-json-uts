@@ -1,0 +1,88 @@
+import { DxfArrayScanner, ScannerGroup } from '../../scanner/DxfArrayScanner.uts'
+import { createRecordParser, DXFParser, DXFParserSnippet, Identity } from '../../shared/parserGenerator.uts'
+import { parseXData } from '../../shared/xdata.uts'
+import { CommonTableEntryParserSnippets } from '../shared.uts'
+
+/**
+ * STYLE table entry: { bigFont, font, lastHeight, textGenerationFlag,
+ * obliqueAngle, widthFactor, fixedTextHeight, standardFlag, name,
+ * subclassMarker, extendedFont, xdata }
+ * plus the common table entry fields (handle, ownerObjectId).
+ */
+const StyleTableParserSnippets: DXFParserSnippet[] = ([
+	{
+		code: [4],
+		name: 'bigFont',
+		parser: Identity,
+	},
+	{
+		code: [3],
+		name: 'font',
+		parser: Identity,
+	},
+	{
+		code: [42],
+		name: 'lastHeight',
+		parser: Identity,
+	},
+	{
+		code: [71],
+		name: 'textGenerationFlag',
+		parser: Identity,
+	},
+	{
+		code: [50],
+		name: 'obliqueAngle',
+		parser: Identity,
+	},
+	{
+		code: [41],
+		name: 'widthFactor',
+		parser: Identity,
+	},
+	{
+		code: [40],
+		name: 'fixedTextHeight',
+		parser: Identity,
+	},
+	{
+		code: [70],
+		name: 'standardFlag',
+		parser: Identity,
+	},
+	{
+		code: [2],
+		name: 'name',
+		parser: Identity,
+	},
+	{
+		code: [100],
+		name: 'subclassMarker',
+		parser: Identity,
+	},
+] as DXFParserSnippet[]).concat(CommonTableEntryParserSnippets).concat([
+	{
+		// xdata, kept in `xdata` like every table entry. `extendedFont` (the
+		// first 1000 string, e.g. `ACAD` / `Arial`) is filled from it as before.
+		// Listed last so it is used instead of the common xdata snippet.
+		code: [1001],
+		name: 'xdata',
+		isMultiple: true,
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			const xdata = parseXData(curr, scanner, entity) as UTSJSONObject
+			if (entity.get('extendedFont') == null) {
+				const values = xdata.get('value') as Array<any>
+				for (let i = 0; i < values.length; i++) {
+					const v = values[i]
+					if (typeof v == 'string') {
+						entity.set('extendedFont', v)
+						break
+					}
+				}
+			}
+			return xdata
+		},
+	},
+] as DXFParserSnippet[])
+
+export const parseStyleTable: DXFParser = createRecordParser(StyleTableParserSnippets)

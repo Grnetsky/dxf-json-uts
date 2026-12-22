@@ -8,7 +8,8 @@ import { fileURLToPath } from 'url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const srcDir = join(root, 'src')
-const outDir = join(root, '.verify', 'port')
+// VERIFY_OUT: separate output per concurrent run (default .verify/port)
+const outDir = join(root, process.env.VERIFY_OUT ?? '.verify/port')
 
 rmSync(outDir, { recursive: true, force: true })
 

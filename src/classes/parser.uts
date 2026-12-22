@@ -1,0 +1,65 @@
+import { DxfArrayScanner, ScannerGroup } from '../scanner/DxfArrayScanner.uts'
+import { Abort, createParser, createRecordParser, DXFParser, DXFParserSnippet, Identity, ToBoolean } from '../shared/parserGenerator.uts'
+
+/**
+ * CLASS record: { name (1), cppClassName (2), appName (3), proxyFlag (90),
+ * instanceCount (91), wasProxy (280), isEntity (281) }
+ */
+export const DxfClassParserSnippets: DXFParserSnippet[] = [
+	{
+		code: [281],
+		name: 'isEntity',
+		parser: ToBoolean,
+	},
+	{
+		code: [280],
+		name: 'wasProxy',
+		parser: ToBoolean,
+	},
+	{
+		code: [91],
+		name: 'instanceCount',
+		parser: Identity,
+	},
+	{
+		code: [90],
+		name: 'proxyFlag',
+		parser: Identity,
+	},
+	{
+		code: [3],
+		name: 'appName',
+		parser: Identity,
+	},
+	{
+		code: [2],
+		name: 'cppClassName',
+		parser: Identity,
+	},
+	{
+		code: [1],
+		name: 'name',
+		parser: Identity,
+	},
+]
+
+export const parseDxfClass: DXFParser = createRecordParser(DxfClassParserSnippets)
+
+export const DxfClassesParserSnippets: DXFParserSnippet[] = [
+	{
+		code: [0],
+		name: 'classes',
+		isMultiple: true,
+		parser: (curr: ScannerGroup, scanner: DxfArrayScanner, entity: UTSJSONObject): any | null => {
+			if (curr.value != 'CLASS') {
+				return Abort
+			}
+			const dxfClass = new UTSJSONObject()
+			parseDxfClass(scanner.next(), scanner, dxfClass)
+			return dxfClass
+		},
+	},
+]
+
+/** Parses the CLASSES section into `target.classes`. */
+export const parseDxfClasses: DXFParser = createParser(DxfClassesParserSnippets)
